@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tirelire</title>
+<meta name="description" content="Suivi des entrées en euros, converties en francs CFA et réparties automatiquement : 20 % dépenses, 80 % épargne. Objectifs, alarmes et encouragements.">
+<meta name="theme-color" content="#00a862">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tirelire">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css?v=__V__">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.6 12 3l9 7.6"/><path d="M5.5 9v11h4.5v-6h4v6h4.5V9"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12.52 4.52A7.5 7.5 0 0 1 18.95 9.19" stroke="#ff6a2b" stroke-width="3.6" stroke-linecap="butt"/><path d="M19.28 10.19A7.5 7.5 0 1 1 11.48 4.52" stroke-width="3.6" stroke-linecap="butt"/></symbol>
+</svg>
+
+<main>
+<!-- ============ Accueil ============ -->
+<section class="view home" id="v-accueil">
+  <header class="band">
+    <div class="in">
+      <div class="top">
+        <span class="brand"><svg class="i"><use href="#i-logo"/></svg>Tirelire</span>
+        <span class="hello" id="hello">Bonjour</span>
+      </div>
+      <p class="k">Total reçu</p>
+      <p class="big"><span id="totX">0</span><small>FCFA</small></p>
+      <p class="sub"><b id="totE">0,00 €</b> · <span id="totN">0 entrée</span></p>
+      <p class="sub2" id="lastIn">Aucune entrée pour l’instant</p>
+    </div>
+  </header>
+  <div class="wrap">
+    <article class="card lift" aria-labelledby="splitT">
+      <div class="card-h"><h2 id="splitT">Tes deux paniers</h2><span class="muted sm">1 € = <span id="rateTxt">655,957</span> FCFA</span></div>
+      <div class="bar" id="bar" role="img" aria-label="Répartition des paniers"><i class="d" id="barD"></i><i class="e" id="barE"></i></div>
+      <div class="baskets">
+        <div class="bk">
+          <p class="bk-h"><i class="dot d"></i>Dépenses <span class="muted"><span id="pD">20</span>&nbsp;%</span></p>
+          <p class="bk-v"><span id="bD">0</span> <small>FCFA</small></p>
+          <p class="bk-e" id="bDe">≈ 0,00 €</p>
+          <p class="bk-s" id="bDs">Reçu 0 · dépensé 0</p>
+          <button class="btn sm" type="button" data-out="dep">Dépenser</button>
+        </div>
+        <div class="bk">
+          <p class="bk-h"><i class="dot e"></i>Épargne <span class="muted"><span id="pE">80</span>&nbsp;%</span></p>
+          <p class="bk-v"><span id="bE">0</span> <small>FCFA</small></p>
+          <p class="bk-e" id="bEe">≈ 0,00 €</p>
+          <p class="bk-s" id="bEs">Reçu 0 · retiré 0</p>
+          <button class="btn sm" type="button" data-out="ep">Retirer</button>
+        </div>
+      </div>
+    </article>
+
+    <div class="cheer" id="cheer" hidden>
+      <svg class="i"><use href="#i-spark"/></svg>
+      <p><span class="lbl">Message du jour</span><span id="cheerTxt"></span></p>
+      <button class="x sm" type="button" id="cheerX" aria-label="Masquer le message du jour"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+
+    <div id="installCard"></div>
+    <div id="tipCard"></div>
+    <div id="focus"></div>
+
+    <article class="card" aria-labelledby="recentT">
+      <div class="card-h"><h2 id="recentT">Dernières entrées</h2><a class="more" href="#historique">Tout voir</a></div>
+      <ul class="moves" id="recent"></ul>
+    </article>
+  </div>
+</section>
+
+<!-- ============ Objectifs ============ -->
+<section class="view" id="v-objectifs" hidden>
+  <header class="band small">
+    <div class="in row">
+      <h1>Objectifs</h1>
+      <button class="btn on-band" type="button" id="newGoal"><svg class="i"><use href="#i-plus"/></svg>Nouvel objectif</button>
+    </div>
+  </header>
+  <div class="wrap pad">
+    <div id="notifCard"></div>
+    <div id="goals" class="stack"></div>
+  </div>
+</section>
+
+<!-- ============ Historique ============ -->
+<section class="view" id="v-historique" hidden>
+  <header class="band small"><div class="in"><h1>Historique</h1></div></header>
+  <div class="wrap pad">
+    <div class="tools">
+      <div class="seg" id="hFilter">
+        <button type="button" data-f="all" aria-pressed="true">Tout</button>
+        <button type="button" data-f="in" aria-pressed="false">Entrées</button>
+        <button type="button" data-f="out" aria-pressed="false">Sorties</button>
+      </div>
+      <input type="search" id="hSearch" placeholder="Rechercher une source, une note…" aria-label="Rechercher dans l’historique">
+    </div>
+    <div id="hist" class="stack"></div>
+  </div>
+</section>
+
+<!-- ============ Réglages ============ -->
+<section class="view" id="v-reglages" hidden>
+  <header class="band small"><div class="in"><h1>Réglages</h1></div></header>
+  <div class="wrap pad">
+    <article class="card form">
+      <h2>Toi</h2>
+      <label class="fld"><span>Ton prénom (pour les messages d’encouragement)</span><input id="sName" maxlength="30" autocomplete="given-name" placeholder="Facultatif"></label>
+    </article>
+
+    <article class="card form">
+      <h2>Conversion et répartition</h2>
+      <label class="fld"><span>Taux : 1 € = … FCFA</span><input id="sRate" inputmode="decimal" autocomplete="off"></label>
+      <p class="hint">Le franc CFA est arrimé à l’euro : 1 € = 655,957 FCFA (BEAC et BCEAO). <button class="link" type="button" id="sRateReset">Rétablir ce taux</button></p>
+      <label class="fld"><span>Part de chaque entrée pour le panier dépenses (%)</span><input id="sPct" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
+      <p class="hint" id="sPctHint"></p>
+    </article>
+
+    <article class="card form">
+      <h2>Alarmes et notifications</h2>
+      <p id="nState" class="state"></p>
+      <div class="btns"><button class="btn primary" type="button" id="nOn"><svg class="i"><use href="#i-bell"/></svg>Activer les notifications</button><button class="btn ghost" type="button" id="nTest">Tester une alarme</button></div>
+      <label class="check"><input type="checkbox" id="sSound"><span>Son et vibration quand une alarme sonne dans l’app</span></label>
+      <p class="hint">Une alarme s’affiche à l’heure prévue quand Tirelire est ouverte, et dès que tu l’ouvres si l’heure est passée. Pour que ton téléphone sonne aussi quand l’app est fermée, ajoute l’alarme à ton agenda depuis chaque objectif.</p>
+    </article>
+
+    <article class="card form" id="instBox">
+      <h2>Installer sur le téléphone</h2>
+      <p id="instTxt"></p>
+      <button class="btn primary" type="button" id="instBtn" hidden><svg class="i"><use href="#i-phone"/></svg>Installer Tirelire</button>
+    </article>
+
+    <article class="card form">
+      <h2>Sauvegarde</h2>
+      <p class="hint" id="bkTxt"></p>
+      <div class="btns">
+        <button class="btn" type="button" id="bkExp"><svg class="i"><use href="#i-down"/></svg>Exporter une sauvegarde</button>
+        <label class="btn ghost">Restaurer<input type="file" id="bkImp" accept=".json,application/json" hidden></label>
+        <button class="btn ghost" type="button" id="bkCsv">Exporter en CSV</button>
+      </div>
+    </article>
+
+    <article class="card form">
+      <h2>Données</h2>
+      <p class="hint">Tes entrées et objectifs restent sur ce téléphone. Rien n’est envoyé sur internet.</p>
+      <div class="btns"><button class="btn ghost danger" type="button" id="wipe">Tout effacer</button></div>
+    </article>
+    <p class="foot">Tirelire · version <span id="ver">__V__</span></p>
+  </div>
+</section>
+</main>
+
+<nav class="tabs" aria-label="Navigation principale">
+  <a href="#accueil" data-tab="accueil"><svg class="i"><use href="#i-home"/></svg><span>Accueil</span></a>
+  <a href="#objectifs" data-tab="objectifs"><svg class="i"><use href="#i-target"/></svg><span>Objectifs</span></a>
+  <button class="fab" type="button" id="fab" aria-label="Ajouter une entrée"><svg class="i"><use href="#i-plus"/></svg></button>
+  <a href="#historique" data-tab="historique"><svg class="i"><use href="#i-list"/></svg><span>Historique</span></a>
+  <a href="#reglages" data-tab="reglages"><svg class="i"><use href="#i-sliders"/></svg><span>Réglages</span></a>
+</nav>
+
+<!-- ============ Feuille : entrée ============ -->
+<dialog class="sheet" id="dEntry" aria-labelledby="dEntryT">
+  <form id="fEntry" novalidate>
+    <header class="sh-h"><h2 id="dEntryT">Nouvelle entrée</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <label class="fld"><span>Montant reçu</span>
+      <span class="money"><input id="eAmt" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="eConv"><b>€</b></span>
+    </label>
+    <div class="conv" id="eConv" aria-live="polite">
+      <p class="conv-x"><span id="eX">0</span> <small>FCFA</small></p>
+      <div class="conv-s">
+        <span><i class="dot d"></i><span>Dépenses <span id="ePD">20</span>&nbsp;%</span><b id="eD">0</b></span>
+        <span><i class="dot e"></i><span>Épargne <span id="ePE">80</span>&nbsp;%</span><b id="eE">0</b></span>
+      </div>
+    </div>
+    <div class="row2">
+      <label class="fld"><span>Date</span><input type="date" id="eDate"></label>
+      <label class="fld"><span>Source (facultatif)</span><input id="eNote" list="notes" maxlength="80" placeholder="Salaire, client…" autocomplete="off"></label>
+    </div>
+    <datalist id="notes"></datalist>
+    <p class="err" id="eErr" role="alert" hidden></p>
+    <footer class="sh-f"><button class="btn ghost danger" type="button" id="eDel" hidden>Supprimer</button><button class="btn primary grow" id="eSave">Enregistrer l’entrée</button></footer>
+  </form>
+</dialog>
+
+<!-- ============ Feuille : dépense / retrait ============ -->
+<dialog class="sheet" id="dOut" aria-labelledby="dOutT">
+  <form id="fOut" novalidate>
+    <header class="sh-h"><h2 id="dOutT">Nouvelle sortie</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="fld"><span>Depuis le panier</span>
+      <div class="seg"><label><input type="radio" name="ob" value="dep" checked>Dépenses</label><label><input type="radio" name="ob" value="ep">Épargne</label></div>
+    </div>
+    <label class="fld"><span>Montant</span>
+      <span class="money"><input id="oAmt" inputmode="decimal" autocomplete="off" placeholder="0"><b id="oUnit">FCFA</b></span>
+    </label>
+    <div class="seg small" aria-label="Devise du montant"><label><input type="radio" name="oc" value="xaf" checked>En FCFA</label><label><input type="radio" name="oc" value="eur">En euros</label></div>
+    <p class="conv-line" id="oConv" aria-live="polite"></p>
+    <div class="row2">
+      <label class="fld"><span>Date</span><input type="date" id="oDate"></label>
+      <label class="fld"><span>Pour quoi ? (facultatif)</span><input id="oNote" maxlength="80" placeholder="Loyer, courses…" autocomplete="off"></label>
+    </div>
+    <p class="err" id="oErr" role="alert" hidden></p>
+    <footer class="sh-f"><button class="btn ghost danger" type="button" id="oDel" hidden>Supprimer</button><button class="btn dark grow">Enregistrer la sortie</button></footer>
+  </form>
+</dialog>
+
+<!-- ============ Feuille : objectif ============ -->
+<dialog class="sheet" id="dGoal" aria-labelledby="dGoalT">
+  <form id="fGoal" novalidate>
+    <header class="sh-h"><h2 id="dGoalT">Nouvel objectif</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="presets" id="gPresets"></div>
+    <label class="fld"><span>Nom de l’objectif</span><input id="gName" maxlength="60" placeholder="Fonds d’urgence, terrain, études…" autocomplete="off"></label>
+    <label class="fld"><span>Montant à atteindre</span>
+      <span class="money"><input id="gAmt" inputmode="decimal" autocomplete="off" placeholder="0"><b id="gUnit">FCFA</b></span>
+    </label>
+    <div class="seg small" aria-label="Devise du montant"><label><input type="radio" name="gc" value="xaf" checked>En FCFA</label><label><input type="radio" name="gc" value="eur">En euros</label></div>
+    <p class="conv-line" id="gConv"></p>
+    <div class="row2">
+      <label class="fld"><span>Panier suivi</span>
+        <select id="gBasis"><option value="ep">Épargne</option><option value="dep">Dépenses</option><option value="in">Toutes les entrées</option></select>
+      </label>
+      <label class="fld"><span>Compter</span>
+        <select id="gFrom"><option value="all">Depuis le début</option><option value="today">À partir d’aujourd’hui</option><option value="date">À partir d’une date…</option></select>
+      </label>
+    </div>
+    <label class="fld" id="gStartWrap" hidden><span>À partir du</span><input type="date" id="gStart"></label>
+    <label class="fld"><span>Date limite (facultatif)</span><input type="date" id="gDeadline"></label>
+
+    <fieldset class="alarm-set">
+      <legend><svg class="i"><use href="#i-bell"/></svg>Alarme de rappel</legend>
+      <label class="fld"><span>Fréquence</span>
+        <select id="gFreq"><option value="none">Pas d’alarme</option><option value="daily">Chaque jour</option><option value="weekly">Chaque semaine</option><option value="monthly">Chaque mois</option><option value="once">Une seule fois</option></select>
+      </label>
+      <div class="row2" id="gWhen" hidden>
+        <label class="fld" id="gWdWrap"><span>Jour</span><select id="gWd"><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option><option value="0">Dimanche</option></select></label>
+        <label class="fld" id="gMdWrap"><span>Jour du mois</span><select id="gMd"></select></label>
+        <label class="fld" id="gDateWrap"><span>Date</span><input type="date" id="gDate"></label>
+        <label class="fld" id="gTimeWrap"><span>Heure</span><input type="time" id="gTime" value="09:00"></label>
+      </div>
+      <label class="fld" id="gWhyWrap" hidden><span>Ce qui te motive (affiché dans l’alarme)</span><input id="gWhy" maxlength="140" placeholder="Le terrain, les études, le voyage…" autocomplete="off"></label>
+    </fieldset>
+    <p class="err" id="gErr" role="alert" hidden></p>
+    <footer class="sh-f"><button class="btn ghost danger" type="button" id="gDel" hidden>Supprimer</button><button class="btn primary grow">Enregistrer l’objectif</button></footer>
+  </form>
+</dialog>
+
+<!-- ============ Fenêtres ============ -->
+<dialog class="modal" id="dConfirm" aria-labelledby="cT">
+  <form method="dialog">
+    <h2 id="cT"></h2>
+    <p id="cM"></p>
+    <footer class="sh-f"><button class="btn ghost" value="no">Annuler</button><button class="btn dark grow" value="yes" id="cOk">Confirmer</button></footer>
+  </form>
+</dialog>
+
+<dialog class="modal alarm" id="dAlarm" aria-labelledby="aT">
+  <div class="al-ic"><svg class="i"><use href="#i-bell"/></svg></div>
+  <p class="al-k" id="aK">Rappel</p>
+  <h2 id="aT"></h2>
+  <div class="meter"><i id="aBar"></i></div>
+  <p class="al-p" id="aP"></p>
+  <p class="al-m" id="aM"></p>
+  <footer class="sh-f"><button class="btn ghost" type="button" id="aLater">Dans 10 min</button><button class="btn primary grow" type="button" id="aAdd">Ajouter une entrée</button></footer>
+  <button class="link block" type="button" id="aOk">OK, compris</button>
+</dialog>
+
+<dialog class="modal win" id="dWin" aria-labelledby="wT">
+  <canvas id="wCanvas" aria-hidden="true"></canvas>
+  <div class="win-in">
+    <p class="win-k">Objectif atteint</p>
+    <h2 id="wT"></h2>
+    <p id="wM"></p>
+    <footer class="sh-f"><button class="btn ghost" type="button" data-close>Fermer</button><button class="btn primary grow" type="button" id="wNext">Fixer le prochain</button></footer>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dCal" aria-labelledby="calT">
+  <h2 id="calT">Ajouter l’alarme à ton agenda</h2>
+  <p>Ton téléphone te préviendra même quand Tirelire est fermée : <b id="calWhen"></b>.</p>
+  <div class="btns col">
+    <button class="btn primary" type="button" id="calIcs"><svg class="i"><use href="#i-cal"/></svg>Fichier agenda (iPhone, Samsung, Outlook)</button>
+    <a class="btn ghost" id="calG" href="#" target="_blank" rel="noopener noreferrer">Ouvrir dans Google Agenda</a>
+  </div>
+  <button class="link block" type="button" data-close>Fermer</button>
+</dialog>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script src="core.js?v=__V__"></script>
+<script src="app.js?v=__V__"></script>
+</body>
+</html>
