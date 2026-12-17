@@ -6,7 +6,7 @@ Application web installable (PWA) pour suivre ses entrées d’argent en **dolla
 
 ## Fonctions
 
-- **Entrées en dollars** par défaut (euros et FCFA possibles), converties en FCFA au taux du jour : dollar au cours de la BCE, rouble au cours de la Banque de Russie, euro à la parité fixe 1 € = 655,957 FCFA. Pour une entrée, on peut saisir le taux réellement obtenu.
+- **Entrées en dollars** par défaut (euros et FCFA possibles), converties automatiquement en FCFA au taux du jour donné par une API de change (ExchangeRate-API, et currency-api en secours), vérifié toutes les heures. Aucun taux n’est fixé dans l’app ; pour une entrée, on peut saisir le taux réellement obtenu.
 - **Deux paniers**. Dépenses en FCFA, roubles, dollars ou euros, avec catégories et **budget mensuel** (alerte à 80 % et à 100 %).
 - **Envois au pays** : montant envoyé, frais, montant reçu en FCFA et service utilisé ; l’app calcule le coût réel (frais + change).
 - **Objectifs** : part du panier épargne réservée à chaque objectif, date d’atteinte estimée au rythme actuel, alarmes de rappel et messages d’encouragement.
@@ -29,12 +29,12 @@ Application web installable (PWA) pour suivre ses entrées d’argent en **dolla
 - Les données restent sur l’appareil (IndexedDB).
 - **Alarmes** : le serveur reçoit seulement le texte des rappels (nom d’objectif ou de source de revenu, message d’encouragement) et leur heure, jamais de montant.
 - **Synchronisation** : les données sont chiffrées sur le téléphone (AES-GCM, clés dérivées par HKDF d’une clé de coffre aléatoire de 160 bits). Le serveur ne garde qu’un bloc illisible et l’empreinte d’une preuve d’accès. Sans la clé, personne ne peut lire les données ; si elle est perdue, le serveur ne peut pas les rendre.
-- **Taux de change** : récupérés par le serveur, sans aucune donnée personnelle.
+- **Taux de change** : récupérés par le serveur, ou directement par le téléphone si le serveur ne répond pas, sans aucune donnée personnelle.
 
 ## Serveur (Supabase)
 
 - Projet `tirelire` (région eu-central-1). Les tables sont dans un schéma privé `tirelire`, non exposé par l’API publique.
-- Une seule fonction Edge, `tirelire` : taux du jour, coffre chiffré, inscription et envoi des notifications (Web Push écrit avec WebCrypto, RFC 8291 et 8292). Une tâche `pg_cron` l’appelle chaque minute quand une alarme est due.
+- Une seule fonction Edge, `tirelire` : taux du jour (gardés une heure dans `tirelire.rates`), coffre chiffré, inscription et envoi des notifications (Web Push écrit avec WebCrypto, RFC 8291 et 8292). Une tâche `pg_cron` l’appelle chaque minute quand une alarme est due.
 - `supabase/functions/tirelire/` : code de la fonction. Redéployer : `supabase functions deploy tirelire --no-verify-jwt --project-ref xbttbpwzsjdyjfuqmpxz`.
 - `supabase/schema.sql` : tables et tâche planifiée, pour référence.
 - Les adresses autorisées à appeler la fonction sont en tête de `index.ts` (`ORIGINS`).
@@ -58,5 +58,7 @@ Application web installable (PWA) pour suivre ses entrées d’argent en **dolla
 2. Reconstruire : `python3 tools/build.py --out docs` (met aussi à jour la version des fichiers).
 3. Tester : `node tools/core.test.cjs`, puis `pip install playwright && python3 -m playwright install chromium && python3 tools/test.py` (le test de bout en bout simule le serveur).
 4. Commit et push sur `main` : GitHub Pages republie en une à deux minutes, et l’app installée propose « Mettre à jour ».
+
+Taux de change : [Rates By Exchange Rate API](https://www.exchangerate-api.com), et [currency-api](https://github.com/fawazahmed0/exchange-api) en secours.
 
 Polices Inter et Space Grotesk sous licence SIL Open Font License (voir `src/fonts/`).

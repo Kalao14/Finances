@@ -1,5 +1,5 @@
 /* Tirelire · service worker : hors connexion, notifications push, rappels en arrière-plan (Android). */
-const V = 'c36c347a65';
+const V = '0421f4a06b';
 const CACHE = 'tirelire-' + V;
 const ASSETS = [
   './', 'app.css?v=' + V, 'core.js?v=' + V, 'cloud.js?v=' + V, 'app.js?v=' + V, 'manifest.webmanifest',

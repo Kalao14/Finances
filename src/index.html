@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://xbttbpwzsjdyjfuqmpxz.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://xbttbpwzsjdyjfuqmpxz.supabase.co https://open.er-api.com https://cdn.jsdelivr.net; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tirelire</title>
 <meta name="description" content="Suivi des entrées en dollars, converties en francs CFA et réparties automatiquement : 20 % dépenses, 80 % épargne. Objectifs, alarmes et encouragements.">
@@ -158,10 +158,7 @@
         <label class="fld"><span>Devise des entrées</span><select id="sEntryCur"><option value="USD">Dollar ($)</option><option value="EUR">Euro (€)</option><option value="XAF">Franc CFA</option></select></label>
         <label class="fld"><span>Équivalent affiché</span><select id="sShowCur"><option value="USD">Dollar ($)</option><option value="EUR">Euro (€)</option></select></label>
       </div>
-      <details class="more-set"><summary>Parité euro / franc CFA</summary>
-        <label class="fld"><span>1 € = … FCFA</span><input id="sRate" inputmode="decimal" autocomplete="off"></label>
-        <p class="hint">Le franc CFA est arrimé à l’euro : 1 € = 655,957 FCFA. Le dollar et le rouble en découlent chaque jour. <button class="link" type="button" id="sRateReset">Rétablir 655,957</button></p>
-      </details>
+      <p class="hint">Chaque montant est converti au taux du jour donné par une API de change, vérifié toutes les heures : aucun taux n’est fixé dans l’app. Pour une entrée, « Autre taux » permet de noter le taux réellement obtenu.</p>
     </article>
 
     <article class="card form">

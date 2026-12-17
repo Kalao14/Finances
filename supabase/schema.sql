@@ -8,8 +8,9 @@ create schema if not exists tirelire;
 revoke all on schema tirelire from public, anon, authenticated;
 
 create table tirelire.config (k text primary key, v text not null);   -- cron_key, vapid (générées sur le serveur)
-create table tirelire.fx (day date primary key, usd numeric not null check (usd > 0), rub numeric check (rub > 0),
-  src text not null, fetched_at timestamptz not null default now());                       -- unités pour 1 €
+create table tirelire.rates (id bigint generated always as identity primary key, day date not null,  -- FCFA pour 1 unité, venant de l'API de change
+  src text not null check (length(src) between 1 and 60), usd numeric not null check (usd > 0), eur numeric not null check (eur > 0),
+  rub numeric check (rub > 0), fetched_at timestamptz not null default now(), unique (day, src));
 create table tirelire.vaults (id text primary key check (id ~ '^[0-9a-f]{64}$'),
   auth_hash text not null check (auth_hash ~ '^[0-9a-f]{64}$'), ver integer not null default 1 check (ver > 0),
   iv text not null check (length(iv) <= 64), data text not null check (length(data) <= 3000000),

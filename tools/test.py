@@ -20,7 +20,7 @@ SHOTS.mkdir(exist_ok=True)
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
 API = "https://xbttbpwzsjdyjfuqmpxz.supabase.co/functions/v1/tirelire"
-PEG, USD, RUB = 655.957, 1.0711, 89.1485
+XU, XE, XRUB = 612.4143, 655.957, 7.358       # FCFA pour 1 $, 1 €, 1 ₽ (réponse simulée de l'API de change)
 N = lambda s: re.sub(r"[\u202f\u00a0]", " ", s or "").strip()
 conv = lambda amt, xr: math.floor(round(amt * 100) * xr / 100 + 0.5)
 fmt = lambda n: f"{n:,}".replace(",", " ")
@@ -35,8 +35,8 @@ def ok(cond, msg):
 
 class FakeAPI:
     """Imite la fonction Supabase « tirelire » (mêmes règles de version et d'accès)."""
-    def __init__(self):
-        self.vaults, self.devices, self.calls = {}, {}, []
+    def __init__(self, rates_down=False):
+        self.vaults, self.devices, self.calls, self.rates_down = {}, {}, [], rates_down
 
     def handle(self, route, request):
         cors = {"Access-Control-Allow-Origin": f"http://127.0.0.1:{PORT}", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS"}
@@ -46,8 +46,10 @@ class FakeAPI:
         op, code, out = b.get("op"), 200, {}
         self.calls.append(op)
         h = lambda s: hashlib.sha256(s.encode()).hexdigest()
-        if op == "rates":
-            out = {"day": "2026-12-17", "usd": USD, "rub": RUB, "src": "BCE + Banque de Russie", "at": "2026-12-17T21:16:35Z", "stale": False}
+        if op == "rates" and self.rates_down:
+            code, out = 500, {"error": "erreur serveur"}
+        elif op == "rates":
+            out = {"day": "2026-12-17", "src": "ExchangeRate-API", "at": "2026-12-17T22:16:09Z", "stale": False, "xaf": {"USD": XU, "EUR": XE, "RUB": XRUB}, "usd": XE / XU, "rub": XE / XRUB}
         elif op in ("vault-get", "vault-del"):
             v = self.vaults.get(b.get("id"))
             if not v: code, out = 404, {"error": "introuvable"}
@@ -129,7 +131,7 @@ def text(p, sel):
 srv = subprocess.Popen([sys.executable, str(ROOT / "tools/serve.py"), str(DIST), str(PORT)])
 time.sleep(0.8)
 api = FakeAPI()
-xu, xrub = PEG / USD, PEG / RUB
+xu, xrub = XU, XRUB
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None, args=["--no-sandbox"])
@@ -156,10 +158,11 @@ try:
         p.wait_for_selector(".toast")
         ok(text(p, "#totX") == fmt(x1), "total reçu en FCFA")
         ok(text(p, "#totE") == "≈ 1 500,00 $", f"équivalent en dollars : {text(p, '#totE')}")
-        # entrée en euros (parité fixe)
+        # entrée en euros : taux donné par l'API, comme les autres devises
         p.click("#fab"); p.click("#fEntry .seg label:nth-child(2)"); p.fill("#eAmt", "100")
-        x2 = conv(100, PEG)
-        ok(text(p, "#eX") == fmt(x2), f"100 € → {fmt(x2)} FCFA (parité fixe)")
+        x2 = conv(100, XE)
+        ok(text(p, "#eX") == fmt(x2), f"100 € → {fmt(x2)} FCFA (taux de l'API)")
+        ok("parité" not in text(p, "#eRate") and "taux du 17 déc." in text(p, "#eRate"), f"ligne de taux de l'euro : {text(p, '#eRate')}")
         p.click("#eSave"); closed(p, "#dEntry")
         # entrée en dollars à un taux personnalisé
         p.click("#fab"); p.fill("#eAmt", "100"); p.click("[data-xr-edit]"); p.fill("#eXr", "600")
@@ -169,7 +172,13 @@ try:
         ok(text(p, "#totX") == fmt(total), f"total après 3 entrées = {fmt(total)}")
 
         # --- budget puis dépense en roubles ---
-        p.click("a[data-tab=reglages]"); p.fill("#sBudget", "20000"); p.dispatch_event("#sBudget", "change")
+        p.click("a[data-tab=reglages]")
+        fxt = text(p, "#fxBox")
+        print("      réglages, taux :", fxt)
+        ok("1 € = 655,957 FCFA" in fxt and "1 $ = 612,41 FCFA" in fxt and "1 ₽ = 7,358 FCFA" in fxt, "réglages : les trois taux viennent de l'API")
+        ok(p.locator("#fxBox a[href='https://www.exchangerate-api.com']").count() == 1, "mention « Rates By Exchange Rate API » avec lien")
+        ok("(fixe)" not in text(p, "#v-reglages") and "Parité" not in text(p, "#v-reglages") and p.locator("#sRate").count() == 0, "plus aucun réglage de parité fixe")
+        p.fill("#sBudget", "20000"); p.dispatch_event("#sBudget", "change")
         p.click("a[data-tab=accueil]")
         p.click("[data-out=dep]"); p.wait_for_selector("#dOut[open]")
         p.click("#fOut .seg.small label:nth-child(2)")
@@ -307,6 +316,37 @@ try:
             ok(text(r, "#totX") == "1 311 915", f"sauvegarde v1 (euros) importée sans perte : {text(r, '#totX')}")
             ok("€" in text(r, "#recent"), "les anciennes entrées restent en euros")
             c3.close()
+
+        # --- serveur en panne : le téléphone interroge l'API de change lui-même ---
+        down = FakeAPI(rates_down=True)
+        direct = []
+        def er_api(route, request):
+            direct.append(request.url)
+            route.fulfill(status=200, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"},
+                          body=json.dumps({"result": "success", "time_last_update_unix": 1797465752, "rates": {"USD": 1, "XAF": 621.5, "EUR": 0.95, "RUB": 80}}))
+        c5, f = new_page(b, down, "repli")
+        c5.route("https://open.er-api.com/**", er_api)
+        f.goto(URL); f.wait_for_selector("#totX")
+        until(f, "document.querySelector('#rateTxt').textContent.includes('621')")
+        ok(text(f, "#rateTxt") == "1 $ = 621,5 FCFA" and direct, f"serveur en panne : taux pris directement à l'API ({text(f, '#rateTxt')})")
+        f.click("#fab"); f.click("#fEntry .seg label:nth-child(2)"); f.fill("#eAmt", "100")
+        ok(text(f, "#eX") == fmt(conv(100, 621.5 / 0.95)), f"100 € au taux de l'API = {text(f, '#eX')} FCFA (l'euro suit l'API, pas une valeur fixe)")
+        c5.close()
+
+        # --- aucune source de taux (premier lancement hors ligne) : rien n'est inventé ---
+        none_api = FakeAPI(rates_down=True)
+        c6, g = new_page(b, none_api, "sans-taux")
+        c6.route("https://open.er-api.com/**", lambda route, request: route.abort())
+        c6.route("https://cdn.jsdelivr.net/**", lambda route, request: route.abort())
+        g.goto(URL); g.wait_for_selector("#totX"); g.wait_for_timeout(800)
+        ok(text(g, "#rateTxt") == "taux du jour indisponible", f"sans taux : {text(g, '#rateTxt')}")
+        g.click("#fab"); g.click("#fEntry .seg label:nth-child(2)"); g.fill("#eAmt", "100")
+        ok(g.is_visible("#eXr") and "saisis le taux" in text(g, "#eRate"), "euro sans taux : le taux obtenu est demandé")
+        g.click("#eSave"); g.wait_for_timeout(200)
+        ok(g.is_visible("#eErr") and g.evaluate("document.querySelector('#dEntry').open"), "pas d'enregistrement sans taux")
+        g.fill("#eXr", "650")
+        ok(text(g, "#eX") == "65 000", "taux saisi : 100 € à 650 = 65 000 FCFA")
+        c6.close()
 
         # --- hors connexion ---
         p.evaluate("location.hash = '#accueil'"); p.reload(); p.wait_for_selector("#lock:not([hidden])")

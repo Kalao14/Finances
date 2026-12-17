@@ -80,7 +80,7 @@ const now = () => Date.now();
 /* Équivalent d'un montant en FCFA dans la devise d'affichage (dollar par défaut). */
 function equiv(xaf) {
   const c = st.settings.showCur, xr = T.xrOf(st, c);
-  return xr ? '≈ ' + T.money(xaf / xr, c) : '≈ ' + T.eur(xaf / st.settings.rate);
+  return xr ? '≈ ' + T.money(xaf / xr, c) : '';
 }
 /* Accepte 1500 · 1 500,50 · 1.500,50 · 1,500.50 · 1500.5 */
 function parseAmount(v) {
@@ -357,18 +357,20 @@ function renderHistory() {
 function renderSettings() {
   const s = st.settings, L = st.local, a = document.activeElement;
   if (a !== $('#sName')) $('#sName').value = s.name;
-  if (a !== $('#sRate')) $('#sRate').value = T.rateTxt(s.rate);
   if (a !== $('#sPct')) $('#sPct').value = s.pctDep;
   if (a !== $('#sBudget')) $('#sBudget').value = s.budget ? String(s.budget) : '';
   $('#sEntryCur').value = s.entryCur;
   $('#sShowCur').value = s.showCur;
   $('#sPctHint').textContent = T.fr(`Épargne : ${100 - s.pctDep} %. Les entrées déjà enregistrées gardent leur répartition.`);
   $('#sSound').checked = s.sound;
-  const fx = L.fx;
-  $('#fxBox').innerHTML = fx
-    ? `<p>1 $ = <b>${esc(T.rateTxt(s.rate / fx.usd, 2))} FCFA</b> · 1 ₽ = <b>${fx.rub ? esc(T.rateTxt(s.rate / fx.rub, 3)) : '—'} FCFA</b> · 1 € = <b>${esc(T.rateTxt(s.rate))} FCFA</b> (fixe)</p>` +
-      `<small>${esc(T.fr(`Taux du ${long(fx.day)} (${fx.src}), récupérés le ${fTime.format(fx.at)}.`))}</small><div class="btns"><button class="btn sm ghost" type="button" data-fx><svg class="i"><use href="#i-refresh"/></svg>Actualiser</button></div>`
-    : `<p>${esc(T.fr('Taux du jour pas encore récupérés.'))}</p><small>Connecte-toi à internet pour les obtenir.</small><div class="btns"><button class="btn sm ghost" type="button" data-fx>Récupérer les taux</button></div>`;
+  const fx = L.fx, X = fx && fx.xaf;
+  // ExchangeRate-API demande ce lien sur les pages qui affichent ses taux.
+  const srcHtml = !fx ? '' : fx.src === 'ExchangeRate-API' ? '<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a>' : esc(fx.src);
+  $('#fxBox').innerHTML = X
+    ? `<p><span class="nw">1 $ = <b>${esc(T.rateTxt(X.USD, 2))} FCFA</b></span> · <span class="nw">1 € = <b>${esc(T.rateTxt(X.EUR, 3))} FCFA</b></span> · <span class="nw">1 ₽ = <b>${X.RUB ? esc(T.rateTxt(X.RUB, 3)) : '—'} FCFA</b></span></p>` +
+      `<small>${esc(T.fr(`Taux du ${long(fx.day)}, mis à jour automatiquement (vérifiés le ${fTime.format(fx.at)}).`))} Source : ${srcHtml}.</small>` +
+      `<div class="btns"><button class="btn sm ghost" type="button" data-fx><svg class="i"><use href="#i-refresh"/></svg>Actualiser</button></div>`
+    : `<p>${esc(T.fr('Taux du jour pas encore récupérés.'))}</p><small>${esc(T.fr('Connecte-toi à internet : Tirelire les obtient tout seul auprès d’une API de change.'))}</small><div class="btns"><button class="btn sm ghost" type="button" data-fx>Récupérer les taux</button></div>`;
   $('#recList').innerHTML = s.recurring.map(r => `<li><span><b>${esc(r.name)}</b><small class="m">${esc(T.money(r.amt, r.cur))} · ${esc(r.day === -1 ? 'le dernier jour' : 'le ' + (r.day === 1 ? '1er' : r.day))} à ${esc(r.time)}</small></span><button class="btn sm ghost" type="button" data-rec="${esc(r.id)}">Modifier</button></li>`).join('');
   const ns = notifState();
   $('#nState').textContent = { granted: 'Notifications autorisées sur cet appareil.', default: 'Notifications pas encore activées.', denied: 'Notifications bloquées dans le navigateur.', unsupported: 'Ce navigateur ne gère pas les notifications.', 'ios-install': 'Sur iPhone, installe d’abord l’app pour activer les notifications.' }[ns];
@@ -425,6 +427,7 @@ function fillNotes() {
 
 /* --- entrée --- */
 function openEntry(id, preset) {
+  fetchRates(false);
   const m = id ? st.moves.find(x => x.id === id && x.type === 'in') : null;
   editEntry = m ? m.id : null;
   entryRid = (preset && preset.rid) || (m && m.rid) || '';
@@ -460,7 +463,7 @@ function updEntry() {
   if (c === 'XAF') line.hidden = true;
   else if (!xr && $('#eXrWrap').hidden) { $('#eXrWrap').hidden = false; line.hidden = false; lb.hidden = true; lt.textContent = T.fr('Taux du jour indisponible hors connexion : saisis le taux obtenu.'); }
   else if ($('#eXrWrap').hidden) {
-    const src = m && m.cur === c ? `taux du ${short(m.date)}` : c === 'EUR' ? 'parité fixe' : fxSrc();
+    const src = m && m.cur === c ? `taux du ${short(m.date)}` : fxSrc();
     line.hidden = false; lb.hidden = false;
     lt.innerHTML = `1 ${UNIT[c]} = <b>${esc(T.rateTxt(xr, 2))} FCFA</b> · ${esc(src)}`;
   } else if (xr) { line.hidden = false; lb.hidden = true; lt.textContent = T.fr(`Taux saisi : 1 ${UNIT[c]} = ${T.rateTxt(xr, 2)} FCFA`); }
@@ -527,6 +530,7 @@ function delMove(id, dlg) {
 
 /* --- dépense / retrait --- */
 function openOut(basket, id) {
+  fetchRates(false);
   const m = id ? st.moves.find(x => x.id === id && x.type === 'out') : null;
   editOut = m ? m.id : null;
   setRadio('ob', m ? m.basket : basket === 'ep' ? 'ep' : 'dep');
@@ -581,6 +585,7 @@ function saveOut(e) {
 
 /* --- envoi au pays --- */
 function openTx(id) {
+  fetchRates(false);
   const m = id ? st.moves.find(x => x.id === id && x.type === 'tx') : null;
   editTx = m ? m.id : null;
   setRadio('tb', m ? m.basket : 'ep');
@@ -627,6 +632,7 @@ function saveTx(e) {
 
 /* --- objectif --- */
 function openGoal(id, preset) {
+  fetchRates(false);
   const g = id ? st.goals.find(x => x.id === id) : null;
   editGoal = g ? g.id : null;
   $('#dGoalT').textContent = g ? 'Modifier l’objectif' : 'Nouvel objectif';
@@ -1109,17 +1115,43 @@ async function syncOff() {
   toast('Synchronisation désactivée et copie serveur effacée.');
 }
 
-/* ================= taux du jour ================= */
-async function fetchRates(force) {
+/* ================= taux du jour : API de change, aucun taux fixe ================= */
+const dayUTC = t => (t > 0 ? new Date(t * 1000).toISOString().slice(0, 10) : '');
+const DIRECT = [
+  ['https://open.er-api.com/v6/latest/USD', j => (j && j.result === 'success' ? T.fxBase(j.rates, dayUTC(j.time_last_update_unix), 'ExchangeRate-API') : null)],
+  ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json', j => (j ? T.fxBase(j.usd, j.date, 'currency-api') : null)]
+];
+/* Repli : si le serveur ne répond pas, le téléphone interroge lui-même l'API de change. */
+async function directRates() {
+  for (const [u, parse] of DIRECT) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(u, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (r.ok) { const fx = parse(await r.json()); if (fx) return fx; }
+    } catch { /* source suivante */ } finally { clearTimeout(t); }
+  }
+  return null;
+}
+let fxBusy = null;
+function fetchRates(force) {
   const fx = st.local.fx;
-  if (!force && fx && now() - fx.at < 6 * 3600e3) return;
-  const r = await C.call({ op: 'rates' }, 10000);
-  if (r.status === 200 && r.usd > 0) {
-    st.local.fx = { day: r.day, usd: r.usd, rub: r.rub, src: r.src, at: now() };
-    save({ sync: false });
-    render();
-    if (force) toast('Taux du jour mis à jour.');
-  } else if (force) toast('Impossible de récupérer les taux : vérifie ta connexion.');
+  if (!force && fx && now() - fx.at < T.FX_TTL) return Promise.resolve();
+  if (fxBusy) return fxBusy;
+  fxBusy = (async () => {
+    const r = await C.call({ op: 'rates' }, 10000);
+    const got = (r.status === 200 && T.fxClean(r)) || await directRates();
+    if (got) {
+      st.local.fx = Object.assign(got, { at: now() });
+      save({ sync: false });
+      render();
+      if ($('#dEntry').open) updEntry();
+      if ($('#dOut').open) updOut();
+      if ($('#dTx').open) updTx();
+      if ($('#dGoal').open) updGoal();
+      if (force) toast('Taux du jour mis à jour.');
+    } else if (force) toast('Impossible de récupérer les taux : vérifie ta connexion.');
+  })().finally(() => { fxBusy = null; });
+  return fxBusy;
 }
 
 /* ================= verrouillage ================= */
@@ -1451,12 +1483,6 @@ function wire() {
   $('#sName').addEventListener('change', () => setS('name', $('#sName').value.trim().slice(0, 30)));
   $('#sEntryCur').addEventListener('change', () => setS('entryCur', $('#sEntryCur').value));
   $('#sShowCur').addEventListener('change', () => setS('showCur', $('#sShowCur').value));
-  $('#sRate').addEventListener('change', () => {
-    const v = parseAmount($('#sRate').value);
-    if (v > 0 && v < 1e6) { setS('rate', Math.round(v * 1000) / 1000); toast(T.fr(`Parité enregistrée : 1 € = ${T.rateTxt(st.settings.rate)} FCFA.`)); }
-    else { $('#sRate').value = T.rateTxt(st.settings.rate); toast('Taux invalide.'); }
-  });
-  $('#sRateReset').addEventListener('click', () => { setS('rate', T.PARITE); toast('Parité fixe rétablie : 1 € = 655,957 FCFA.'); });
   $('#sPct').addEventListener('change', () => {
     const v = Math.round(+$('#sPct').value);
     if (v >= 0 && v <= 100) { setS('pctDep', v); toast(T.fr(`Nouvelle répartition : ${v} % dépenses, ${100 - v} % épargne.`)); }
@@ -1508,6 +1534,7 @@ async function init() {
   if (!location.hash) history.replaceState(null, '', '#accueil');
   checkAlarms();
   setInterval(checkAlarms, 15000);
+  setInterval(() => { if (document.visibilityState === 'visible') fetchRates(false); }, 10 * 6e4);
   registerSW();
   fetchRates(false);
   if (st.local.sync.on) syncNow(false);

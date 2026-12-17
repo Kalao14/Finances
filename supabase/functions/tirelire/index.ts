@@ -36,8 +36,8 @@ function safeEq(a: string, b: string) {
 const isHex = (s: unknown, n: number): s is string => typeof s === 'string' && s.length === n && /^[0-9a-f]+$/.test(s);
 const isB64u = (s: unknown, max: number): s is string => typeof s === 'string' && s.length > 0 && s.length <= max && /^[A-Za-z0-9_-]+$/.test(s);
 
-/* ---------------- taux du jour (unités pour 1 €) ---------------- */
-async function getJSON(u: string, ms = 8000) {
+/* ---------------- taux du jour : FCFA pour 1 unité, fournis par une API de change ---------------- */
+async function getJSON(u: string, ms = 4000) {
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), ms);
   try {
@@ -46,43 +46,47 @@ async function getJSON(u: string, ms = 8000) {
     return await r.json();
   } finally { clearTimeout(t); }
 }
-async function fetchRates() {
-  let usd: number | null = null, rub: number | null = null, day = '';
-  const src: string[] = [];
-  for (const u of ['https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD', 'https://api.frankfurter.app/latest?from=EUR&to=USD']) {
-    try { const j = await getJSON(u); if (j?.rates?.USD > 0) { usd = j.rates.USD; day = j.date; src.push('BCE'); break; } } catch (e) { console.error(String(e)); }
-  }
-  try {
-    const j = await getJSON('https://www.cbr-xml-daily.ru/daily_json.js');
-    const e = j?.Valute?.EUR;
-    if (e?.Value > 0) { rub = e.Value / (e.Nominal || 1); src.push('Banque de Russie'); }
-  } catch (e) { console.error(String(e)); }
-  if (usd == null || rub == null) {
-    try {
-      const j = await getJSON('https://open.er-api.com/v6/latest/EUR');
-      if (j?.result === 'success') {
-        if (usd == null && j.rates?.USD > 0) { usd = j.rates.USD; day = new Date(j.time_last_update_unix * 1000).toISOString().slice(0, 10); }
-        if (rub == null && j.rates?.RUB > 0) rub = j.rates.RUB;
-        src.push('ExchangeRate-API');
-      }
-    } catch (e) { console.error(String(e)); }
-  }
-  if (usd == null) throw new Error('aucun taux USD disponible');
-  return { day: day || new Date().toISOString().slice(0, 10), usd, rub, src: src.join(' + ') };
+type Rates = { day: string; src: string; usd: number; eur: number; rub: number | null };
+const pos = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+const isDay = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+/* Cours en base dollar (unités pour 1 $) → FCFA pour 1 $, 1 € et 1 ₽. Les valeurs absurdes sont rejetées. */
+function fromUsd(r: Record<string, unknown>, day: unknown, src: string): Rates | null {
+  const xaf = r.XAF ?? r.xaf, eur = r.EUR ?? r.eur, rub = r.RUB ?? r.rub;
+  if (!pos(xaf) || !pos(eur)) return null;
+  const out = { day: isDay(day) ? day : new Date().toISOString().slice(0, 10), src, usd: xaf, eur: xaf / eur, rub: pos(rub) ? xaf / rub : null };
+  if (out.usd < 50 || out.usd > 5000 || out.eur < 50 || out.eur > 5000 || (out.rub != null && (out.rub < 0.05 || out.rub > 500))) return null;
+  return out;
 }
-const rateOut = (r: any, stale = false) => ({
-  day: r.day instanceof Date ? r.day.toISOString().slice(0, 10) : String(r.day),
-  usd: Number(r.usd), rub: r.rub == null ? null : Number(r.rub), src: r.src, at: new Date(r.fetched_at).toISOString(), stale
-});
+const SOURCES: [string, (j: any) => Rates | null][] = [
+  ['https://open.er-api.com/v6/latest/USD', j => (j?.result === 'success' && j.rates ? fromUsd(j.rates, new Date(j.time_last_update_unix * 1000).toISOString().slice(0, 10), 'ExchangeRate-API') : null)],
+  ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json', j => (j?.usd ? fromUsd(j.usd, j.date, 'currency-api') : null)],
+  ['https://latest.currency-api.pages.dev/v1/currencies/usd.min.json', j => (j?.usd ? fromUsd(j.usd, j.date, 'currency-api') : null)]
+];
+async function fetchRates() {
+  for (const [u, parse] of SOURCES) {
+    try { const r = parse(await getJSON(u)); if (r) return r; } catch (e) { console.error('taux', String(e)); }
+  }
+  throw new Error('aucune API de change disponible');
+}
+const rateOut = (r: any, stale = false) => {
+  const usd = Number(r.usd), eur = Number(r.eur), rub = r.rub == null ? null : Number(r.rub);
+  return {
+    day: r.day instanceof Date ? r.day.toISOString().slice(0, 10) : String(r.day),
+    src: r.src, at: new Date(r.fetched_at).toISOString(), stale,
+    xaf: { USD: usd, EUR: eur, RUB: rub },
+    usd: eur / usd, rub: rub ? eur / rub : null // anciennes versions de l'app : unités pour 1 €
+  };
+};
 async function rates() {
-  const [row] = await sql`select day, usd, rub, src, fetched_at from tirelire.fx order by fetched_at desc limit 1`;
-  if (row && Date.now() - new Date(row.fetched_at).getTime() < 6 * 3600e3) return rateOut(row);
+  const [row] = await sql`select day, usd, eur, rub, src, fetched_at from tirelire.rates order by fetched_at desc limit 1`;
+  if (row && Date.now() - new Date(row.fetched_at).getTime() < 3600e3) return rateOut(row);
   try {
     const r = await fetchRates();
     const [s] = await sql`
-      insert into tirelire.fx (day, usd, rub, src) values (${r.day}, ${r.usd}, ${r.rub}, ${r.src})
-      on conflict (day) do update set usd = excluded.usd, rub = coalesce(excluded.rub, tirelire.fx.rub), src = excluded.src, fetched_at = now()
-      returning day, usd, rub, src, fetched_at`;
+      insert into tirelire.rates (day, src, usd, eur, rub) values (${r.day}, ${r.src}, ${r.usd}, ${r.eur}, ${r.rub})
+      on conflict (day, src) do update set usd = excluded.usd, eur = excluded.eur, rub = excluded.rub, fetched_at = now()
+      returning day, usd, eur, rub, src, fetched_at`;
+    await sql`delete from tirelire.rates where fetched_at < now() - interval '60 days'`;
     return rateOut(s);
   } catch (e) {
     console.error('rates', String(e));

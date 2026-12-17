@@ -308,8 +308,7 @@ body.masked .m{filter:blur(9px);user-select:none}
 .fx{background:var(--mist);border-radius:14px;padding:12px 14px;display:grid;gap:4px;font-size:15px}
 .fx b{font-family:var(--fig);white-space:nowrap}
 .fx small{color:var(--muted);font-size:13px}
-.more-set summary{cursor:pointer;font-weight:600;color:var(--green-t);min-height:44px;display:flex;align-items:center}
-.more-set[open]{display:grid;gap:10px}
+.fx .nw{white-space:nowrap}
 .push-box{display:grid;gap:10px;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .push-box p{font-size:15px}
 .key{font:700 clamp(17px,4.6vw,21px)/1.5 var(--fig);letter-spacing:.04em;background:var(--mist);border-radius:12px;padding:12px 14px;text-align:center;user-select:all}

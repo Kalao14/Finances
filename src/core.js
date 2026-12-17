@@ -2,7 +2,6 @@
 (function (root) {
   'use strict';
 
-  const PARITE = 655.957;                 // 1 € = 655,957 FCFA (parité fixe BEAC / BCEAO)
   const JOUR = 864e5;
   const PALIERS = [25, 50, 75, 100];
   const API = 'https://xbttbpwzsjdyjfuqmpxz.supabase.co/functions/v1/tirelire';
@@ -38,15 +37,28 @@
   const fill = (tpl, v) => fr(tpl.replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? '')));
 
   /* ---------- devises ----------
-     Taux exprimés en FCFA pour une unité. L'euro est fixe ; dollar et rouble suivent le taux du jour (unités pour 1 €). */
+     Taux exprimés en FCFA pour une unité, tous fournis par une API de change et mis à jour automatiquement :
+     aucun taux n'est fixé dans l'application. */
+  const FX_TTL = 3600e3;                  // les taux sont redemandés au bout d'une heure
+  const posN = n => typeof n === 'number' && isFinite(n) && n > 0;
+  const inR = (n, a, b) => posN(n) && n >= a && n <= b;
+  /* Taux reçus du serveur → { xaf: { USD, EUR, RUB }, day, src, at } ; null s'ils sont absents ou absurdes. */
+  function fxClean(o) {
+    const x = o && o.xaf;
+    if (!x || !inR(x.USD, 50, 5000) || !inR(x.EUR, 50, 5000)) return null;
+    return { xaf: { USD: x.USD, EUR: x.EUR, RUB: inR(x.RUB, 0.05, 500) ? x.RUB : null }, day: isDay(o.day) ? o.day : today(), src: str(o.src, 60) || 'API', at: fin(o.at) };
+  }
+  /* Cours en base dollar (unités pour 1 $), tels que les donnent les API publiques de change. */
+  function fxBase(r, day, src) {
+    if (!r || typeof r !== 'object') return null;
+    const xaf = r.XAF ?? r.xaf, eur = r.EUR ?? r.eur, rub = r.RUB ?? r.rub;
+    if (!posN(xaf) || !posN(eur)) return null;
+    return fxClean({ xaf: { USD: xaf, EUR: xaf / eur, RUB: posN(rub) ? xaf / rub : null }, day, src });
+  }
   function xrOf(s, c) {
     if (c === 'XAF') return 1;
-    if (c === 'EUR') return s.settings.rate;
-    const fx = s.local.fx;
-    if (!fx) return null;
-    if (c === 'USD') return fx.usd > 0 ? s.settings.rate / fx.usd : null;
-    if (c === 'RUB') return fx.rub > 0 ? s.settings.rate / fx.rub : null;
-    return null;
+    const fx = s.local.fx, v = fx && fx.xaf ? fx.xaf[c] : 0;
+    return v > 0 ? v : null;
   }
   const conv = (amt, xr) => Math.round(Math.round(amt * 100) * xr / 100);
   function split(xaf, pctDep) { const dep = Math.round(xaf * pctDep / 100); return { xaf, dep, ep: xaf - dep }; }
@@ -56,7 +68,7 @@
   function blank() {
     return {
       v: 2, rev: 0,
-      settings: { rate: PARITE, pctDep: 20, name: '', sound: true, entryCur: 'USD', showCur: 'USD', budget: 0, recurring: [], up: 0 },
+      settings: { pctDep: 20, name: '', sound: true, entryCur: 'USD', showCur: 'USD', budget: 0, recurring: [], up: 0 },
       moves: [], goals: [], deleted: {}, badges: {}, snooze: {},
       local: {
         lastDaily: '', cheerHidden: '', lastBackup: 0, tipAt: 0, hideInstall: false, persisted: false, masked: false, budgetWarn: '',
@@ -78,9 +90,9 @@
     s.rev = fin(raw.rev);
     const r = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     const L = raw.local && typeof raw.local === 'object' ? raw.local : {};
-    const rate = fin(r.rate, PARITE);
+    // v1 : taux de l'euro réglé à la main, servant seulement à relire d'anciennes entrées sans taux enregistré.
+    const legacy = fin(r.rate) > 0 && r.rate < 1e6 ? r.rate : 0;
     Object.assign(s.settings, {
-      rate: rate > 0 && rate < 1e6 ? Math.round(rate * 1000) / 1000 : PARITE,
       pctDep: clamp(Math.round(fin(r.pctDep, 20)), 0, 100),
       name: str(r.name, 30), sound: r.sound !== false,
       entryCur: cur(r.entryCur, 'USD'), showCur: cur(r.showCur, 'USD') === 'XAF' ? 'USD' : cur(r.showCur, 'USD'),
@@ -99,7 +111,7 @@
       masked: !!L.masked, budgetWarn: str(L.budgetWarn, 20), outCur: cur(L.outCur, 'XAF'), lastSvc: str(L.lastSvc, 40)
     });
     if (L.payNote && typeof L.payNote === 'object') for (const [k, v] of Object.entries(L.payNote)) if (typeof v === 'string' && k.length <= 40) s.local.payNote[k] = v.slice(0, 7);
-    if (L.fx && fin(L.fx.usd) > 0) s.local.fx = { day: str(L.fx.day, 10), usd: L.fx.usd, rub: fin(L.fx.rub) > 0 ? L.fx.rub : null, src: str(L.fx.src, 60), at: fin(L.fx.at) };
+    s.local.fx = fxClean(L.fx);  // l'ancien format (unités pour 1 €, calculé avec une parité fixe) est abandonné
     if (L.lock && typeof L.lock.pin === 'string' && /^[0-9a-f]{64}$/.test(L.lock.pin)) {
       s.local.lock = { pin: L.lock.pin, salt: str(L.lock.salt, 64), it: clamp(fin(L.lock.it, 150000), 10000, 2e6), len: clamp(Math.round(fin(L.lock.len, 4)), 4, 8), cred: str(L.lock.cred, 400) || null, after: clamp(fin(L.lock.after), 0, 60) };
     }
@@ -116,7 +128,7 @@
       if (m.type === 'in') {
         const c = m.cur ? cur(m.cur, 'USD') : 'EUR';
         const amt = r2(fin(m.cur ? m.amt : m.eur));
-        const xr = fin(m.xr, fin(m.rate, 0)) > 0 ? fin(m.xr, fin(m.rate, 0)) : (c === 'XAF' ? 1 : c === 'EUR' ? s.settings.rate : 0);
+        const xr = fin(m.xr, fin(m.rate, 0)) > 0 ? fin(m.xr, fin(m.rate, 0)) : (c === 'XAF' ? 1 : fin(m.xaf) > 0 && amt > 0 ? m.xaf / amt : c === 'EUR' ? legacy : 0);
         if (!(amt > 0) || amt > 1e9 || !(xr > 0)) continue;
         const pct = clamp(Math.round(fin(m.pct, s.settings.pctDep)), 0, 100);
         s.moves.push(Object.assign({ id, type: 'in', date: m.date, cur: c, amt, xr, pct }, split(conv(amt, xr), pct), { note, rid: str(m.rid, 40), at, up }));
@@ -124,7 +136,7 @@
         const c = m.cur ? cur(m.cur, 'XAF') : (fin(m.eur) > 0 ? 'EUR' : 'XAF');
         const amt = r2(fin(m.cur ? m.amt : (c === 'EUR' ? m.eur : m.xaf)));
         let xr = fin(m.xr), xaf = Math.round(fin(m.xaf));
-        if (!(xr > 0)) xr = c === 'XAF' ? 1 : (xaf > 0 && amt > 0 ? xaf / amt : s.settings.rate);
+        if (!(xr > 0)) xr = c === 'XAF' ? 1 : (xaf > 0 && amt > 0 ? xaf / amt : c === 'EUR' ? legacy : 0);
         if (!(xaf > 0)) xaf = conv(amt, xr);
         if (!(xaf > 0) || xaf > 1e11) continue;
         s.moves.push({ id, type: 'out', basket: m.basket === 'ep' ? 'ep' : 'dep', date: m.date, cur: c, amt: amt > 0 ? amt : xaf, xr, xaf, cat: CATS.includes(m.cat) ? m.cat : '', note, at, up });
@@ -505,7 +517,7 @@
   };
 
   root.TL = {
-    PARITE, JOUR, PALIERS, API, CURS, SYM, CATS, BADGES, pad, isDay, today, ym, parseDay, num, fcfa, money, eur, rateTxt, fr, fill,
+    FX_TTL, fxClean, fxBase, JOUR, PALIERS, API, CURS, SYM, CATS, BADGES, pad, isDay, today, ym, parseDay, num, fcfa, money, eur, rateTxt, fr, fill,
     xrOf, conv, split, uid, blank, normalize, totals, monthSpend, monthIn, goalValue, goalInfo, shareOf, nextOcc, payday, duePays,
     streak, earned, pctTxt, entryMsg, milestoneMsg, statusMsg, reminderText, dailyMsg, pushItems, syncPayload, merge, IDB
   };
