@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Tirelire · entrées en euros, épargne en FCFA",
+  "name": "Tirelire · entrées en dollars, épargne en FCFA",
   "short_name": "Tirelire",
-  "description": "Saisis tes entrées en euros : elles sont converties en FCFA et réparties automatiquement, 20 % dépenses et 80 % épargne. Objectifs, alarmes et messages d’encouragement.",
+  "description": "Saisis tes entrées en dollars : elles sont converties en FCFA au taux du jour et réparties automatiquement, 20 % dépenses et 80 % épargne. Objectifs, alarmes, budget, envois au pays et synchronisation chiffrée.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "./",
@@ -11,14 +11,54 @@
   "orientation": "portrait",
   "background_color": "#00a862",
   "theme_color": "#00a862",
-  "categories": ["finance", "productivity"],
+  "categories": [
+    "finance",
+    "productivity"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Nouvelle entrée", "short_name": "Entrée", "url": "./#ajouter", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Mes objectifs", "short_name": "Objectifs", "url": "./#objectifs", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    {
+      "name": "Nouvelle entrée",
+      "short_name": "Entrée",
+      "url": "./#ajouter",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Mes objectifs",
+      "short_name": "Objectifs",
+      "url": "./#objectifs",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

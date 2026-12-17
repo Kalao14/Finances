@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://xbttbpwzsjdyjfuqmpxz.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tirelire</title>
-<meta name="description" content="Suivi des entrées en euros, converties en francs CFA et réparties automatiquement : 20 % dépenses, 80 % épargne. Objectifs, alarmes et encouragements.">
+<meta name="description" content="Suivi des entrées en dollars, converties en francs CFA et réparties automatiquement : 20 % dépenses, 80 % épargne. Objectifs, alarmes et encouragements.">
 <meta name="theme-color" content="#00a862">
 <meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
@@ -33,6 +33,19 @@
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 17.8 8a4.5 4.5 0 0 1-.3 10.5z"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+  <symbol id="i-finger" viewBox="0 0 24 24"><path d="M12 11v3a8 8 0 0 1-1.5 4.7M8.5 7.6A4 4 0 0 1 16 10v2.5M5.6 16.5A11 11 0 0 0 8 11a4 4 0 0 1 .5-2M16 15.5a14 14 0 0 1-1 4.3M3.8 9a8.5 8.5 0 0 1 15.9-1.8M19.9 12.4a18 18 0 0 1-.4 3.6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12zM18 9l-6 6M12 9l6 6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-7 0-4.5-4-7-5-11-2.5 2-4 4.5-4 7-1-.6-1.6-1.8-1.6-3C6.5 9.6 5 12 5 15c0 4.3 3 7 7 7z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 3v5h5M4 13a8 8 0 0 0 14.6 4.5L20 16M20 21v-5h-5"/></symbol>
   <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12.52 4.52A7.5 7.5 0 0 1 18.95 9.19" stroke="#ff6a2b" stroke-width="3.6" stroke-linecap="butt"/><path d="M19.28 10.19A7.5 7.5 0 1 1 11.48 4.52" stroke-width="3.6" stroke-linecap="butt"/></symbol>
 </svg>
 
@@ -43,35 +56,41 @@
     <div class="in">
       <div class="top">
         <span class="brand"><svg class="i"><use href="#i-logo"/></svg>Tirelire</span>
-        <span class="hello" id="hello">Bonjour</span>
+        <span class="top-r"><span class="hello" id="hello">Bonjour</span><button class="eye" type="button" id="maskBtn" aria-pressed="false" aria-label="Masquer les montants"><svg class="i"><use href="#i-eye"/></svg></button></span>
       </div>
       <p class="k">Total reçu</p>
-      <p class="big"><span id="totX">0</span><small>FCFA</small></p>
-      <p class="sub"><b id="totE">0,00 €</b> · <span id="totN">0 entrée</span></p>
+      <p class="big m"><span id="totX">0</span><small>FCFA</small></p>
+      <p class="sub"><b class="m" id="totE">≈ 0 $</b> · <span id="totN">0 entrée</span> <span class="chip-b" id="streak" hidden></span></p>
       <p class="sub2" id="lastIn">Aucune entrée pour l’instant</p>
     </div>
   </header>
   <div class="wrap">
+    <div id="payCard"></div>
     <article class="card lift" aria-labelledby="splitT">
-      <div class="card-h"><h2 id="splitT">Tes deux paniers</h2><span class="muted sm">1 € = <span id="rateTxt">655,957</span> FCFA</span></div>
+      <div class="card-h"><h2 id="splitT">Tes deux paniers</h2><span class="muted sm" id="rateTxt"></span></div>
       <div class="bar" id="bar" role="img" aria-label="Répartition des paniers"><i class="d" id="barD"></i><i class="e" id="barE"></i></div>
       <div class="baskets">
         <div class="bk">
           <p class="bk-h"><i class="dot d"></i>Dépenses <span class="muted"><span id="pD">20</span>&nbsp;%</span></p>
-          <p class="bk-v"><span id="bD">0</span> <small>FCFA</small></p>
-          <p class="bk-e" id="bDe">≈ 0,00 €</p>
-          <p class="bk-s" id="bDs">Reçu 0 · dépensé 0</p>
-          <button class="btn sm" type="button" data-out="dep">Dépenser</button>
+          <p class="bk-v m"><span id="bD">0</span> <small>FCFA</small></p>
+          <p class="bk-e m" id="bDe">≈ 0,00 €</p>
+          <p class="bk-s m" id="bDs">Reçu 0 · dépensé 0</p>
         </div>
         <div class="bk">
           <p class="bk-h"><i class="dot e"></i>Épargne <span class="muted"><span id="pE">80</span>&nbsp;%</span></p>
-          <p class="bk-v"><span id="bE">0</span> <small>FCFA</small></p>
-          <p class="bk-e" id="bEe">≈ 0,00 €</p>
-          <p class="bk-s" id="bEs">Reçu 0 · retiré 0</p>
-          <button class="btn sm" type="button" data-out="ep">Retirer</button>
+          <p class="bk-v m"><span id="bE">0</span> <small>FCFA</small></p>
+          <p class="bk-e m" id="bEe">≈ 0,00 €</p>
+          <p class="bk-s m" id="bEs">Reçu 0 · retiré 0</p>
         </div>
       </div>
+      <div class="acts">
+        <button class="act" type="button" data-out="dep"><svg class="i"><use href="#i-minus"/></svg>Dépense</button>
+        <button class="act" type="button" data-out="ep"><svg class="i"><use href="#i-out"/></svg>Retrait</button>
+        <button class="act" type="button" data-tx><svg class="i"><use href="#i-send"/></svg>Envoi au pays</button>
+      </div>
     </article>
+
+    <div id="budgetCard"></div>
 
     <div class="cheer" id="cheer" hidden>
       <svg class="i"><use href="#i-spark"/></svg>
@@ -101,6 +120,7 @@
   <div class="wrap pad">
     <div id="notifCard"></div>
     <div id="goals" class="stack"></div>
+    <div id="badges"></div>
   </div>
 </section>
 
@@ -108,11 +128,13 @@
 <section class="view" id="v-historique" hidden>
   <header class="band small"><div class="in"><h1>Historique</h1></div></header>
   <div class="wrap pad">
+    <div id="overview"></div>
     <div class="tools">
       <div class="seg" id="hFilter">
         <button type="button" data-f="all" aria-pressed="true">Tout</button>
         <button type="button" data-f="in" aria-pressed="false">Entrées</button>
         <button type="button" data-f="out" aria-pressed="false">Sorties</button>
+        <button type="button" data-f="tx" aria-pressed="false">Envois</button>
       </div>
       <input type="search" id="hSearch" placeholder="Rechercher une source, une note…" aria-label="Rechercher dans l’historique">
     </div>
@@ -130,19 +152,49 @@
     </article>
 
     <article class="card form">
-      <h2>Conversion et répartition</h2>
-      <label class="fld"><span>Taux : 1 € = … FCFA</span><input id="sRate" inputmode="decimal" autocomplete="off"></label>
-      <p class="hint">Le franc CFA est arrimé à l’euro : 1 € = 655,957 FCFA (BEAC et BCEAO). <button class="link" type="button" id="sRateReset">Rétablir ce taux</button></p>
+      <h2>Devises et taux du jour</h2>
+      <div class="fx" id="fxBox"></div>
+      <div class="row2">
+        <label class="fld"><span>Devise des entrées</span><select id="sEntryCur"><option value="USD">Dollar ($)</option><option value="EUR">Euro (€)</option><option value="XAF">Franc CFA</option></select></label>
+        <label class="fld"><span>Équivalent affiché</span><select id="sShowCur"><option value="USD">Dollar ($)</option><option value="EUR">Euro (€)</option></select></label>
+      </div>
+      <details class="more-set"><summary>Parité euro / franc CFA</summary>
+        <label class="fld"><span>1 € = … FCFA</span><input id="sRate" inputmode="decimal" autocomplete="off"></label>
+        <p class="hint">Le franc CFA est arrimé à l’euro : 1 € = 655,957 FCFA. Le dollar et le rouble en découlent chaque jour. <button class="link" type="button" id="sRateReset">Rétablir 655,957</button></p>
+      </details>
+    </article>
+
+    <article class="card form">
+      <h2>Répartition et budget</h2>
       <label class="fld"><span>Part de chaque entrée pour le panier dépenses (%)</span><input id="sPct" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
       <p class="hint" id="sPctHint"></p>
+      <label class="fld"><span>Budget dépenses par mois (FCFA, 0 = sans limite)</span><input id="sBudget" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <p class="hint">Tirelire te prévient à 80 % et à 100 % du budget.</p>
+    </article>
+
+    <article class="card form">
+      <h2>Entrées récurrentes</h2>
+      <p class="hint">Ton salaire ou un revenu régulier : le jour de paie, Tirelire te le rappelle et l’enregistre en un geste.</p>
+      <ul class="rec-list" id="recList"></ul>
+      <div class="btns"><button class="btn" type="button" id="recAdd"><svg class="i"><use href="#i-repeat"/></svg>Ajouter une entrée récurrente</button></div>
     </article>
 
     <article class="card form">
       <h2>Alarmes et notifications</h2>
       <p id="nState" class="state"></p>
       <div class="btns"><button class="btn primary" type="button" id="nOn"><svg class="i"><use href="#i-bell"/></svg>Activer les notifications</button><button class="btn ghost" type="button" id="nTest">Tester une alarme</button></div>
+      <div class="push-box" id="pushBox"></div>
       <label class="check"><input type="checkbox" id="sSound"><span>Son et vibration quand une alarme sonne dans l’app</span></label>
-      <p class="hint">Une alarme s’affiche à l’heure prévue quand Tirelire est ouverte, et dès que tu l’ouvres si l’heure est passée. Pour que ton téléphone sonne aussi quand l’app est fermée, ajoute l’alarme à ton agenda depuis chaque objectif.</p>
+    </article>
+
+    <article class="card form">
+      <h2>Verrouillage</h2>
+      <div id="lockBox"></div>
+    </article>
+
+    <article class="card form">
+      <h2>Synchronisation chiffrée</h2>
+      <div id="syncBox"></div>
     </article>
 
     <article class="card form" id="instBox">
@@ -163,10 +215,10 @@
 
     <article class="card form">
       <h2>Données</h2>
-      <p class="hint">Tes entrées et objectifs restent sur ce téléphone. Rien n’est envoyé sur internet.</p>
-      <div class="btns"><button class="btn ghost danger" type="button" id="wipe">Tout effacer</button></div>
+      <p class="hint">Sans synchronisation, tes entrées et objectifs restent uniquement sur ce téléphone. Avec elle, le serveur ne garde qu’une copie chiffrée qu’il ne peut pas lire.</p>
+      <div class="btns"><button class="btn ghost danger" type="button" id="wipe">Tout effacer sur ce téléphone</button></div>
     </article>
-    <p class="foot">Tirelire · version <span id="ver">__V__</span></p>
+    <p class="foot">Tirelire · version <span id="ver">__V__</span> · taux : BCE et Banque de Russie</p>
   </div>
 </section>
 </main>
@@ -183,9 +235,12 @@
 <dialog class="sheet" id="dEntry" aria-labelledby="dEntryT">
   <form id="fEntry" novalidate>
     <header class="sh-h"><h2 id="dEntryT">Nouvelle entrée</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="seg small" aria-label="Devise reçue"><label><input type="radio" name="ec" value="USD" checked>Dollars</label><label><input type="radio" name="ec" value="EUR">Euros</label><label><input type="radio" name="ec" value="XAF">FCFA</label></div>
     <label class="fld"><span>Montant reçu</span>
-      <span class="money"><input id="eAmt" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="eConv"><b>€</b></span>
+      <span class="money"><input id="eAmt" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="eConv"><b id="eUnit">$</b></span>
     </label>
+    <p class="rate-line" id="eRate"><span id="eRateT"></span> <button class="link" type="button" id="eRateB" data-xr-edit>Autre taux</button></p>
+    <label class="fld" id="eXrWrap" hidden><span id="eXrL">Taux utilisé (FCFA pour 1 unité)</span><input id="eXr" inputmode="decimal" autocomplete="off"></label>
     <div class="conv" id="eConv" aria-live="polite">
       <p class="conv-x"><span id="eX">0</span> <small>FCFA</small></p>
       <div class="conv-s">
@@ -206,21 +261,48 @@
 <!-- ============ Feuille : dépense / retrait ============ -->
 <dialog class="sheet" id="dOut" aria-labelledby="dOutT">
   <form id="fOut" novalidate>
-    <header class="sh-h"><h2 id="dOutT">Nouvelle sortie</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <header class="sh-h"><h2 id="dOutT">Nouvelle dépense</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
     <div class="fld"><span>Depuis le panier</span>
       <div class="seg"><label><input type="radio" name="ob" value="dep" checked>Dépenses</label><label><input type="radio" name="ob" value="ep">Épargne</label></div>
     </div>
+    <div class="seg small" aria-label="Devise du montant"><label><input type="radio" name="oc" value="XAF" checked>FCFA</label><label><input type="radio" name="oc" value="RUB">Roubles</label><label><input type="radio" name="oc" value="USD">Dollars</label><label><input type="radio" name="oc" value="EUR">Euros</label></div>
     <label class="fld"><span>Montant</span>
       <span class="money"><input id="oAmt" inputmode="decimal" autocomplete="off" placeholder="0"><b id="oUnit">FCFA</b></span>
     </label>
-    <div class="seg small" aria-label="Devise du montant"><label><input type="radio" name="oc" value="xaf" checked>En FCFA</label><label><input type="radio" name="oc" value="eur">En euros</label></div>
     <p class="conv-line" id="oConv" aria-live="polite"></p>
+    <label class="fld" id="oCatWrap"><span>Catégorie</span><select id="oCat"></select></label>
     <div class="row2">
       <label class="fld"><span>Date</span><input type="date" id="oDate"></label>
       <label class="fld"><span>Pour quoi ? (facultatif)</span><input id="oNote" maxlength="80" placeholder="Loyer, courses…" autocomplete="off"></label>
     </div>
     <p class="err" id="oErr" role="alert" hidden></p>
     <footer class="sh-f"><button class="btn ghost danger" type="button" id="oDel" hidden>Supprimer</button><button class="btn dark grow">Enregistrer la sortie</button></footer>
+  </form>
+</dialog>
+
+<!-- ============ Feuille : envoi au pays ============ -->
+<dialog class="sheet" id="dTx" aria-labelledby="dTxT">
+  <form id="fTx" novalidate>
+    <header class="sh-h"><h2 id="dTxT">Envoi au pays</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="fld"><span>C’est quoi, cet envoi ?</span>
+      <div class="seg"><label><input type="radio" name="tb" value="ep" checked>Mon épargne</label><label><input type="radio" name="tb" value="dep">Aide familiale</label></div>
+    </div>
+    <div class="seg small" aria-label="Devise envoyée"><label><input type="radio" name="tc" value="USD" checked>Dollars</label><label><input type="radio" name="tc" value="EUR">Euros</label><label><input type="radio" name="tc" value="RUB">Roubles</label></div>
+    <div class="row2">
+      <label class="fld"><span>Montant envoyé</span><input id="tAmt" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+      <label class="fld"><span>Frais payés</span><input id="tFee" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    </div>
+    <div class="row2">
+      <label class="fld"><span>Reçu au Cameroun (FCFA)</span><input id="tRecv" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <label class="fld"><span>Service</span><select id="tSvc"><option>Wave</option><option>Orange Money</option><option>MTN MoMo</option><option>WorldRemit</option><option>Western Union</option><option>Ria</option><option>Virement bancaire</option><option>Espèces</option><option>Autre</option></select></label>
+    </div>
+    <p class="conv-line" id="tSum" aria-live="polite"></p>
+    <div class="row2">
+      <label class="fld"><span>Date</span><input type="date" id="tDate"></label>
+      <label class="fld"><span>Note (facultatif)</span><input id="tNote" maxlength="80" autocomplete="off" placeholder="Pour qui, pourquoi…"></label>
+    </div>
+    <p class="err" id="tErr" role="alert" hidden></p>
+    <footer class="sh-f"><button class="btn ghost danger" type="button" id="tDel" hidden>Supprimer</button><button class="btn dark grow">Enregistrer l’envoi</button></footer>
   </form>
 </dialog>
 
@@ -233,7 +315,7 @@
     <label class="fld"><span>Montant à atteindre</span>
       <span class="money"><input id="gAmt" inputmode="decimal" autocomplete="off" placeholder="0"><b id="gUnit">FCFA</b></span>
     </label>
-    <div class="seg small" aria-label="Devise du montant"><label><input type="radio" name="gc" value="xaf" checked>En FCFA</label><label><input type="radio" name="gc" value="eur">En euros</label></div>
+    <div class="seg small" aria-label="Devise du montant"><label><input type="radio" name="gc" value="XAF" checked>En FCFA</label><label><input type="radio" name="gc" value="USD">En dollars</label><label><input type="radio" name="gc" value="EUR">En euros</label></div>
     <p class="conv-line" id="gConv"></p>
     <div class="row2">
       <label class="fld"><span>Panier suivi</span>
@@ -243,9 +325,12 @@
         <select id="gFrom"><option value="all">Depuis le début</option><option value="today">À partir d’aujourd’hui</option><option value="date">À partir d’une date…</option></select>
       </label>
     </div>
+    <label class="fld" id="gShareWrap"><span>Part du panier réservée à cet objectif</span>
+      <span class="range"><input type="range" id="gShare" min="5" max="100" step="5" value="100"><b id="gShareV">100 %</b></span>
+      <small class="hint" id="gShareHint"></small>
+    </label>
     <label class="fld" id="gStartWrap" hidden><span>À partir du</span><input type="date" id="gStart"></label>
     <label class="fld"><span>Date limite (facultatif)</span><input type="date" id="gDeadline"></label>
-
     <fieldset class="alarm-set">
       <legend><svg class="i"><use href="#i-bell"/></svg>Alarme de rappel</legend>
       <label class="fld"><span>Fréquence</span>
@@ -257,10 +342,58 @@
         <label class="fld" id="gDateWrap"><span>Date</span><input type="date" id="gDate"></label>
         <label class="fld" id="gTimeWrap"><span>Heure</span><input type="time" id="gTime" value="09:00"></label>
       </div>
-      <label class="fld" id="gWhyWrap" hidden><span>Ce qui te motive (affiché dans l’alarme)</span><input id="gWhy" maxlength="140" placeholder="Le terrain, les études, le voyage…" autocomplete="off"></label>
+      <label class="fld" id="gWhyWrap" hidden><span>Ce qui te motive (affiché dans l’app, jamais envoyé)</span><input id="gWhy" maxlength="140" placeholder="Le terrain, les études, le voyage…" autocomplete="off"></label>
     </fieldset>
     <p class="err" id="gErr" role="alert" hidden></p>
     <footer class="sh-f"><button class="btn ghost danger" type="button" id="gDel" hidden>Supprimer</button><button class="btn primary grow">Enregistrer l’objectif</button></footer>
+  </form>
+</dialog>
+
+<!-- ============ Feuille : entrée récurrente ============ -->
+<dialog class="sheet" id="dRec" aria-labelledby="dRecT">
+  <form id="fRec" novalidate>
+    <header class="sh-h"><h2 id="dRecT">Entrée récurrente</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <label class="fld"><span>Nom</span><input id="rName" maxlength="40" placeholder="Salaire, loyer perçu…" autocomplete="off"></label>
+    <div class="seg small" aria-label="Devise"><label><input type="radio" name="rc" value="USD" checked>Dollars</label><label><input type="radio" name="rc" value="EUR">Euros</label><label><input type="radio" name="rc" value="XAF">FCFA</label></div>
+    <label class="fld"><span>Montant habituel</span><span class="money"><input id="rAmt" inputmode="decimal" autocomplete="off" placeholder="0,00"><b id="rUnit">$</b></span></label>
+    <div class="row2">
+      <label class="fld"><span>Jour de paie</span><select id="rDay"></select></label>
+      <label class="fld"><span>Heure du rappel</span><input type="time" id="rTime" value="09:00"></label>
+    </div>
+    <p class="err" id="rErr" role="alert" hidden></p>
+    <footer class="sh-f"><button class="btn ghost danger" type="button" id="rDel" hidden>Supprimer</button><button class="btn primary grow">Enregistrer</button></footer>
+  </form>
+</dialog>
+
+<!-- ============ Feuille : code PIN ============ -->
+<dialog class="sheet" id="dPin" aria-labelledby="dPinT">
+  <form id="fPin" novalidate>
+    <header class="sh-h"><h2 id="dPinT">Code de verrouillage</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <p class="hint">4 à 8 chiffres. Il te sera demandé à l’ouverture de Tirelire.</p>
+    <label class="fld"><span>Nouveau code</span><input id="pinA" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"></label>
+    <label class="fld"><span>Confirme le code</span><input id="pinB" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"></label>
+    <label class="fld"><span>Verrouiller après</span><select id="pinAfter"><option value="0">Chaque ouverture</option><option value="1">1 minute en arrière-plan</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select></label>
+    <p class="err" id="pinErr" role="alert" hidden></p>
+    <footer class="sh-f"><button class="btn primary grow">Activer le verrou</button></footer>
+  </form>
+</dialog>
+
+<!-- ============ Feuille : coffre chiffré ============ -->
+<dialog class="sheet" id="dSync" aria-labelledby="dSyncT">
+  <form id="fSync" novalidate>
+    <header class="sh-h"><h2 id="dSyncT">Synchronisation chiffrée</h2><button class="x" type="button" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div id="syncShow" hidden>
+      <p>Voici ta <b>clé de coffre</b>. Elle chiffre tes données sur le téléphone : sans elle, personne ne peut les lire, pas même le serveur ni moi.</p>
+      <p class="key" id="syncKey"></p>
+      <div class="btns"><button class="btn" type="button" id="syncCopy">Copier la clé</button></div>
+      <p class="hint">Range-la dans ton gestionnaire de mots de passe. Elle te servira pour retrouver tes données sur un autre téléphone ou un ordinateur.</p>
+    </div>
+    <div id="syncJoin" hidden>
+      <p>Saisis la clé de coffre affichée sur ton autre appareil (Réglages → Synchronisation chiffrée).</p>
+      <label class="fld"><span>Clé de coffre</span><input id="syncIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></label>
+      <p class="err" id="syncErr" role="alert" hidden></p>
+    </div>
+    <footer class="sh-f"><button class="btn primary grow" id="syncGo">Terminé</button></footer>
   </form>
 </dialog>
 
@@ -278,7 +411,7 @@
   <p class="al-k" id="aK">Rappel</p>
   <h2 id="aT"></h2>
   <div class="meter"><i id="aBar"></i></div>
-  <p class="al-p" id="aP"></p>
+  <p class="al-p m" id="aP"></p>
   <p class="al-m" id="aM"></p>
   <footer class="sh-f"><button class="btn ghost" type="button" id="aLater">Dans 10 min</button><button class="btn primary grow" type="button" id="aAdd">Ajouter une entrée</button></footer>
   <button class="link block" type="button" id="aOk">OK, compris</button>
@@ -287,7 +420,7 @@
 <dialog class="modal win" id="dWin" aria-labelledby="wT">
   <canvas id="wCanvas" aria-hidden="true"></canvas>
   <div class="win-in">
-    <p class="win-k">Objectif atteint</p>
+    <p class="win-k" id="wK">Objectif atteint</p>
     <h2 id="wT"></h2>
     <p id="wM"></p>
     <footer class="sh-f"><button class="btn ghost" type="button" data-close>Fermer</button><button class="btn primary grow" type="button" id="wNext">Fixer le prochain</button></footer>
@@ -296,7 +429,7 @@
 
 <dialog class="modal" id="dCal" aria-labelledby="calT">
   <h2 id="calT">Ajouter l’alarme à ton agenda</h2>
-  <p>Ton téléphone te préviendra même quand Tirelire est fermée : <b id="calWhen"></b>.</p>
+  <p>Ton agenda te préviendra aussi : <b id="calWhen"></b>.</p>
   <div class="btns col">
     <button class="btn primary" type="button" id="calIcs"><svg class="i"><use href="#i-cal"/></svg>Fichier agenda (iPhone, Samsung, Outlook)</button>
     <a class="btn ghost" id="calG" href="#" target="_blank" rel="noopener noreferrer">Ouvrir dans Google Agenda</a>
@@ -304,9 +437,28 @@
   <button class="link block" type="button" data-close>Fermer</button>
 </dialog>
 
+<!-- ============ Écran de verrouillage ============ -->
+<div class="lock" id="lock" hidden role="dialog" aria-modal="true" aria-labelledby="lockT">
+  <div class="lock-in">
+    <svg class="i lock-logo"><use href="#i-logo"/></svg>
+    <h2 id="lockT">Tirelire est verrouillée</h2>
+    <p class="lock-msg" id="lockMsg">Saisis ton code</p>
+    <div class="dots" id="pinDots" aria-hidden="true"></div>
+    <div class="keypad" id="pad">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" data-k="bio" id="padBio" aria-label="Déverrouiller avec l’empreinte ou le visage"><svg class="i"><use href="#i-finger"/></svg></button>
+      <button type="button" data-k="0">0</button>
+      <button type="button" data-k="del" aria-label="Effacer"><svg class="i"><use href="#i-back"/></svg></button>
+    </div>
+  </div>
+</div>
+
 <div id="toasts" aria-live="polite"></div>
 
 <script src="core.js?v=__V__"></script>
+<script src="cloud.js?v=__V__"></script>
 <script src="app.js?v=__V__"></script>
 </body>
 </html>

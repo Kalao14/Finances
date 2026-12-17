@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 
 HEADERS = """/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://xbttbpwzsjdyjfuqmpxz.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
@@ -45,8 +45,12 @@ def main(out: str = "dist", make_zip: bool = False) -> str:
             h.update(p.read_bytes())
     version = h.hexdigest()[:10]
 
+    # Domaine personnalisé : GitHub Pages écrit docs/CNAME, on le garde d'une construction à l'autre.
+    cname = (DIST / "CNAME").read_text("utf-8") if (DIST / "CNAME").is_file() else None
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.copytree(SRC, DIST)
+    if cname:
+        (DIST / "CNAME").write_text(cname, "utf-8")
     for name in ("index.html", "sw.js"):
         p = DIST / name
         p.write_text(p.read_text("utf-8").replace("__V__", version), "utf-8")

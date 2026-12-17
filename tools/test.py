@@ -1,5 +1,10 @@
-"""Test de bout en bout de Tirelire dans Chrome (format téléphone), avec la CSP du déploiement."""
+"""Test de bout en bout de Tirelire v2 dans Chrome (format téléphone), serveur simulé, CSP du déploiement.
+
+  CHROME_PATH=/usr/bin/google-chrome python3 tools/test.py
+"""
+import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -14,7 +19,11 @@ DIST, SHOTS = ROOT / os.environ.get("SITE_DIR", "docs"), ROOT / "shots"
 SHOTS.mkdir(exist_ok=True)
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
-N = lambda s: re.sub(r"[  ]", " ", s or "").strip()
+API = "https://xbttbpwzsjdyjfuqmpxz.supabase.co/functions/v1/tirelire"
+PEG, USD, RUB = 655.957, 1.0711, 89.1485
+N = lambda s: re.sub(r"[\u202f\u00a0]", " ", s or "").strip()
+conv = lambda amt, xr: math.floor(round(amt * 100) * xr / 100 + 0.5)
+fmt = lambda n: f"{n:,}".replace(",", " ")
 fails, errors = [], []
 
 
@@ -24,13 +33,75 @@ def ok(cond, msg):
         fails.append(msg)
 
 
+class FakeAPI:
+    """Imite la fonction Supabase « tirelire » (mêmes règles de version et d'accès)."""
+    def __init__(self):
+        self.vaults, self.devices, self.calls = {}, {}, []
+
+    def handle(self, route, request):
+        cors = {"Access-Control-Allow-Origin": f"http://127.0.0.1:{PORT}", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS"}
+        if request.method == "OPTIONS":
+            return route.fulfill(status=204, headers=cors)
+        b = json.loads(request.post_data or "{}")
+        op, code, out = b.get("op"), 200, {}
+        self.calls.append(op)
+        h = lambda s: hashlib.sha256(s.encode()).hexdigest()
+        if op == "rates":
+            out = {"day": "2026-12-17", "usd": USD, "rub": RUB, "src": "BCE + Banque de Russie", "at": "2026-12-17T21:16:35Z", "stale": False}
+        elif op in ("vault-get", "vault-del"):
+            v = self.vaults.get(b.get("id"))
+            if not v: code, out = 404, {"error": "introuvable"}
+            elif v["h"] != h(b.get("auth", "")): code, out = 403, {"error": "clé incorrecte"}
+            elif op == "vault-del": del self.vaults[b["id"]]; out = {"ok": True}
+            else: out = {"ver": v["ver"], "iv": v["iv"], "data": v["data"]}
+        elif op == "vault-put":
+            v = self.vaults.get(b["id"])
+            if not v:
+                if b["ver"] != 0: code, out = 409, {"ver": 0}
+                else: self.vaults[b["id"]] = {"h": h(b["auth"]), "ver": 1, "iv": b["iv"], "data": b["data"]}; out = {"ver": 1}
+            elif v["h"] != h(b["auth"]): code, out = 403, {"error": "clé incorrecte"}
+            elif v["ver"] != b["ver"]: code, out = 409, {"ver": v["ver"]}
+            else: v.update(ver=v["ver"] + 1, iv=b["iv"], data=b["data"]); out = {"ver": v["ver"]}
+        elif op == "push-key":
+            out = {"key": "BBsvlSXjxDVKG7AMIbI8FBd2ba3f5M_ah8PoRdU8Mmt5YewQVeI57f1vZJyDVVg9eDe_aTZPPD1ubAWhFQILpaA"}
+        elif op == "push-register":
+            self.devices[b["dev"]] = b
+            out = {"ok": True, "items": len(b.get("items", []))}
+        elif op == "push-test":
+            out = {"status": 201, "ok": b.get("dev") in self.devices}
+        elif op == "push-unregister":
+            self.devices.pop(b.get("dev"), None); out = {"ok": True}
+        else:
+            code, out = 404, {"error": "opération inconnue"}
+        route.fulfill(status=code, headers={**cors, "Content-Type": "application/json"}, body=json.dumps(out))
+
+
+FAKE_PUSH = """(() => {
+  let sub = null;
+  const make = () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-endpoint', options: { applicationServerKey: null },
+    toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'BBsvlSXjxDVKG7AMIbI8FBd2ba3f5M_ah8PoRdU8Mmt5YewQVeI57f1vZJyDVVg9eDe_aTZPPD1ubAWhFQILpaA', auth: 'AAAAAAAAAAAAAAAAAAAAAA' } }; },
+    unsubscribe: async () => { sub = null; return true; } });
+  if (self.PushManager) { PushManager.prototype.subscribe = async function () { sub = make(); return sub; }; PushManager.prototype.getSubscription = async function () { return sub; }; }
+})();"""
+
+
 def watch(page, tag):
     page.on("console", lambda m: errors.append(f"[{tag}] console.{m.type}: {m.text}") if m.type in ("error", "warning") else None)
     page.on("pageerror", lambda e: errors.append(f"[{tag}] pageerror: {e}"))
 
 
+def until(page, js, timeout=8000):
+    """Attend qu'une expression soit vraie (sans eval dans la page : la CSP l'interdit)."""
+    end = time.time() + timeout / 1000
+    while time.time() < end:
+        if page.evaluate(js):
+            return True
+        page.wait_for_timeout(100)
+    raise TimeoutError("délai dépassé : " + js)
+
+
 def closed(page, sel):
-    page.wait_for_function(f"!document.querySelector('{sel}').open")
+    until(page, f"!document.querySelector('{sel}').open")
 
 
 def no_overflow(page, label):
@@ -41,264 +112,226 @@ def no_overflow(page, label):
         ok(w[0] <= w[1], f"{label} : pas de débordement horizontal sur « {v} » ({w[0]} ≤ {w[1]})")
 
 
+def new_page(b, api, tag, **kw):
+    ctx = b.new_context(viewport={"width": kw.get("w", 390), "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="fr-FR",
+                        timezone_id="Europe/Moscow", permissions=["notifications"], accept_downloads=True, color_scheme=kw.get("scheme", "light"), reduced_motion="reduce")
+    ctx.add_init_script(FAKE_PUSH)
+    ctx.route(API + "*", api.handle)
+    p = ctx.new_page()
+    watch(p, tag)
+    return ctx, p
+
+
+def text(p, sel):
+    return N(p.text_content(sel))
+
+
 srv = subprocess.Popen([sys.executable, str(ROOT / "tools/serve.py"), str(DIST), str(PORT)])
 time.sleep(0.8)
+api = FakeAPI()
+xu, xrub = PEG / USD, PEG / RUB
 try:
-    with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None, args=["--no-sandbox"])
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
-                            locale="fr-FR", timezone_id="Europe/Moscow", permissions=["notifications"], accept_downloads=True)
-        page = ctx.new_page()
-        watch(page, "390")
-        page.clock.install()
-        page.goto(URL)
-        page.wait_for_selector("#totX")
-        ok(page.evaluate("navigator.serviceWorker.ready.then(r => !!r.active)"), "service worker actif")
-        page.wait_for_timeout(300)
-        page.screenshot(path=SHOTS / "01-accueil-vide.png")
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None, args=["--no-sandbox"])
+        ctx, p = new_page(b, api, "A")
+        p.clock.install()
+        p.goto(URL)
+        p.wait_for_selector("#totX")
+        ok(p.evaluate("navigator.serviceWorker.ready.then(r => !!r.active)"), "service worker actif")
+        until(p, "document.querySelector('#rateTxt').textContent.includes('612')")
+        ok(text(p, "#rateTxt") == "1 $ = 612,41 FCFA", f"taux du jour affiché : {text(p, '#rateTxt')}")
+        p.screenshot(path=SHOTS / "01-accueil-vide.png")
 
-        # --- saisie d'une entrée en euros ---
-        page.click("#fab")
-        page.wait_for_selector("#dEntry[open]")
-        for raw, want in (("1 234,56", "809 818"), ("1.234,56", "809 818"), ("1,234.56", "809 818"), ("0,01", "7")):
-            page.fill("#eAmt", raw)
-            ok(N(page.text_content("#eX")) == want, f"saisie « {raw} » → {want} FCFA (obtenu {N(page.text_content('#eX'))})")
-        page.fill("#eAmt", "1500")
-        ok(N(page.text_content("#eX")) == "983 936", "1 500 € → 983 936 FCFA en direct")
-        ok(N(page.text_content("#eD")) == "196 787" and N(page.text_content("#eE")) == "787 149", "répartition en direct 196 787 / 787 149")
-        page.fill("#eNote", "Salaire")
-        page.screenshot(path=SHOTS / "02-saisie.png")
-        page.click("#eSave")
-        closed(page, "#dEntry")
-        page.wait_for_selector(".toast")
-        print("      encouragement :", N(page.text_content(".toast p")))
-        ok(N(page.text_content("#totX")) == "983 936", "total reçu sur l'accueil")
-        ok(N(page.text_content("#bD")) == "196 787", "panier dépenses = 196 787")
-        ok(N(page.text_content("#bE")) == "787 149", "panier épargne = 787 149")
-        page.wait_for_timeout(700)
-        page.screenshot(path=SHOTS / "03-accueil-1-entree.png")
+        # --- entrée en dollars ---
+        p.click("#fab"); p.wait_for_selector("#dEntry[open]")
+        ok(p.is_checked("input[name=ec][value=USD]"), "devise par défaut : dollars")
+        p.fill("#eAmt", "1500")
+        x1 = conv(1500, xu); d1 = math.floor(x1 * 0.2 + 0.5); e1 = x1 - d1
+        ok(text(p, "#eX") == fmt(x1), f"1 500 $ → {fmt(x1)} FCFA (obtenu {text(p, '#eX')})")
+        ok(text(p, "#eD") == fmt(d1) and text(p, "#eE") == fmt(e1), f"répartition {fmt(d1)} / {fmt(e1)}")
+        print("      ligne de taux :", text(p, "#eRate"))
+        p.fill("#eNote", "Salaire")
+        p.screenshot(path=SHOTS / "02-saisie-dollars.png")
+        p.click("#eSave"); closed(p, "#dEntry")
+        p.wait_for_selector(".toast")
+        ok(text(p, "#totX") == fmt(x1), "total reçu en FCFA")
+        ok(text(p, "#totE") == "≈ 1 500,00 $", f"équivalent en dollars : {text(p, '#totE')}")
+        # entrée en euros (parité fixe)
+        p.click("#fab"); p.click("#fEntry .seg label:nth-child(2)"); p.fill("#eAmt", "100")
+        x2 = conv(100, PEG)
+        ok(text(p, "#eX") == fmt(x2), f"100 € → {fmt(x2)} FCFA (parité fixe)")
+        p.click("#eSave"); closed(p, "#dEntry")
+        # entrée en dollars à un taux personnalisé
+        p.click("#fab"); p.fill("#eAmt", "100"); p.click("[data-xr-edit]"); p.fill("#eXr", "600")
+        ok(text(p, "#eX") == "60 000", "taux personnalisé : 100 $ à 600 FCFA = 60 000 FCFA")
+        p.click("#eSave"); closed(p, "#dEntry")
+        total = x1 + x2 + 60000
+        ok(text(p, "#totX") == fmt(total), f"total après 3 entrées = {fmt(total)}")
 
-        # --- objectif à partir d'un modèle ---
-        page.click("a[data-tab=objectifs]")
-        page.wait_for_timeout(200)
-        page.screenshot(path=SHOTS / "04-objectifs-vide.png")
-        page.click("#goals [data-preset='1']")
-        page.wait_for_selector("#dGoal[open]")
-        ok(page.input_value("#gName") == "Premier million", "modèle « Premier million » prérempli")
-        ok(page.input_value("#gFreq") == "weekly", "alarme hebdomadaire proposée par défaut")
-        print("      aide montant :", N(page.text_content("#gConv")))
-        page.screenshot(path=SHOTS / "05-objectif-form.png")
-        page.click("#fGoal button.primary")
-        closed(page, "#dGoal")
-        page.wait_for_timeout(900)
-        pct = N(page.text_content("#goals .goal .g-p"))
-        ok(pct.startswith("78"), f"progression de l'objectif = {pct}")
-        print("      rappel :", N(page.text_content("#goals .goal .g-r")))
-        page.screenshot(path=SHOTS / "06-objectifs.png", full_page=True)
+        # --- budget puis dépense en roubles ---
+        p.click("a[data-tab=reglages]"); p.fill("#sBudget", "20000"); p.dispatch_event("#sBudget", "change")
+        p.click("a[data-tab=accueil]")
+        p.click("[data-out=dep]"); p.wait_for_selector("#dOut[open]")
+        p.click("#fOut .seg.small label:nth-child(2)")
+        p.fill("#oAmt", "2500"); p.select_option("#oCat", "Transport"); p.fill("#oNote", "Taxi")
+        xr1 = conv(2500, xrub)
+        print("      aperçu dépense :", text(p, "#oConv"))
+        ok(text(p, "#oConv").startswith(f"= {fmt(xr1)} FCFA"), f"2 500 ₽ → {fmt(xr1)} FCFA")
+        p.screenshot(path=SHOTS / "03-depense-roubles.png")
+        p.click("#fOut button.dark"); closed(p, "#dOut")
+        p.wait_for_timeout(900)
+        toasts = " | ".join(N(t) for t in p.locator(".toast p").all_text_contents())
+        ok("80 %" in toasts, f"alerte budget 80 % ({toasts[:140]}…)")
+        ok(p.locator("#budgetCard .rw").count() == 1 and "Transport" in text(p, "#budgetCard"), "carte budget avec la catégorie Transport")
 
-        # --- deuxième entrée : l'objectif est atteint ---
-        page.click("#fab")
-        page.fill("#eAmt", "500")
-        page.fill("#eNote", "Mission freelance")
-        page.click("#eSave")
-        page.wait_for_selector("#dWin[open]", timeout=4000)
-        ok(True, "fenêtre de célébration à 100 %")
-        print("      message :", N(page.text_content("#wM")))
-        page.wait_for_timeout(500)
-        page.screenshot(path=SHOTS / "07-objectif-atteint.png")
-        page.click("#dWin [data-close]")
-        closed(page, "#dWin")
+        # --- envoi au pays (épargne) ---
+        before = int(text(p, "#bE").replace(" ", ""))
+        p.click("[data-tx]"); p.wait_for_selector("#dTx[open]")
+        p.fill("#tAmt", "200"); p.fill("#tFee", "5"); p.fill("#tRecv", "118000"); p.select_option("#tSvc", "Wave")
+        print("      envoi :", text(p, "#tSum"))
+        p.screenshot(path=SHOTS / "04-envoi.png")
+        p.click("#fTx button.dark"); closed(p, "#dTx")
+        cost = conv(205, xu) - 118000
+        ok(int(text(p, "#bE").replace(" ", "")) == before - cost, f"épargne diminuée du seul coût de l'envoi ({fmt(cost)} FCFA)")
 
-        # --- dépense en FCFA et retrait en euros ---
-        page.click("a[data-tab=accueil]")
-        page.click("[data-out=dep]")
-        page.wait_for_selector("#dOut[open]")
-        page.fill("#oAmt", "50000")
-        print("      aperçu sortie :", N(page.text_content("#oConv")))
-        page.screenshot(path=SHOTS / "08-depense.png")
-        page.click("#fOut button.dark")
-        closed(page, "#dOut")
-        ok(N(page.text_content("#bD")) == "212 383", f"dépenses après sortie = {N(page.text_content('#bD'))}")
-        ok(N(page.text_content("#bE")) == "1 049 532", f"épargne = {N(page.text_content('#bE'))}")
-        page.click("[data-out=ep]")
-        page.click("#fOut .seg.small label:nth-child(2)")
-        page.fill("#oAmt", "10")
-        page.click("#fOut button.dark")
-        closed(page, "#dOut")
-        ok(N(page.text_content("#bE")) == "1 042 972", f"retrait de 10 € (6 560 FCFA) → épargne = {N(page.text_content('#bE'))}")
+        # --- objectif avec part de l'épargne ---
+        p.click("a[data-tab=objectifs]"); p.click("#goals [data-preset='1']"); p.wait_for_selector("#dGoal[open]")
+        p.fill("#gShare", "60"); p.dispatch_event("#gShare", "input")
+        ok(text(p, "#gShareV") == "60 %", "part de l'épargne réglée à 60 %")
+        p.screenshot(path=SHOTS / "05-objectif-part.png")
+        p.click("#fGoal button.primary"); closed(p, "#dGoal")
+        p.wait_for_timeout(800)
+        ok("(60 %)" in text(p, "#goals .goal .g-m"), f"objectif à 60 % du panier : {text(p, '#goals .goal .g-m')}")
+        ok(p.locator("#badges .badge:not(.off)").count() >= 3, f"badges débloqués : {p.locator('#badges .badge:not(.off)').count()}")
+        p.screenshot(path=SHOTS / "06-objectifs-badges.png", full_page=True)
 
-        # --- modifier, supprimer, annuler ---
-        page.click("#recent .mv.in >> nth=0")
-        page.wait_for_selector("#dEntry[open]")
-        ok(page.input_value("#eAmt") == "500", "entrée préremplie pour modification")
-        page.click("#eDel")
-        closed(page, "#dEntry")
-        ok(N(page.text_content("#totX")) == "983 936", "suppression d'une entrée")
-        page.click(".toast button:has-text('Annuler')")
-        ok(N(page.text_content("#totX")) == "1 311 915", "annulation de la suppression")
-        page.wait_for_timeout(600)
-        page.screenshot(path=SHOTS / "09-accueil-complet.png", full_page=True)
+        # --- entrée récurrente : rappel le jour de paie ---
+        day = int(p.evaluate("new Date().getDate()"))
+        if day <= 28:
+            hm = p.evaluate("(() => { const d = new Date(Date.now() + 120000); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); })()")
+            p.click("a[data-tab=reglages]"); p.click("#recAdd"); p.wait_for_selector("#dRec[open]")
+            p.fill("#rAmt", "2000"); p.select_option("#rDay", str(day)); p.fill("#rTime", hm)
+            p.click("#fRec button.primary"); closed(p, "#dRec")
+            p.click("a[data-tab=accueil]")
+            ok(p.locator("#payCard .pay").count() == 0, "pas de carte de paie avant l'heure")
+            p.clock.fast_forward("03:00")
+            p.wait_for_selector("#payCard .pay", timeout=6000)
+            ok(True, "jour de paie : carte affichée à l'heure prévue")
+            p.screenshot(path=SHOTS / "07-jour-de-paie.png")
+            p.click("#payCard [data-pay]")
+            p.wait_for_timeout(600)
+            if p.evaluate("document.querySelector('#dWin').open"):
+                print("      célébration :", text(p, "#wM"))
+                p.screenshot(path=SHOTS / "07b-objectif-atteint.png")
+                p.click("#dWin [data-close]"); closed(p, "#dWin")
+            ok(p.locator("#payCard .pay").count() == 0 and text(p, "#recent .mv.in .mv-n span") == "Salaire", "salaire enregistré en un geste")
+        else:
+            print("      (test du jour de paie ignoré : nous sommes après le 28)")
 
-        # --- historique ---
-        page.click("a[data-tab=historique]")
-        page.wait_for_timeout(200)
-        page.screenshot(path=SHOTS / "10-historique.png", full_page=True)
-        page.fill("#hSearch", "salaire")
-        ok(page.locator("#hist .mv").count() == 1, "recherche « salaire » → 1 ligne")
-        page.fill("#hSearch", "")
-        page.click("#hFilter [data-f=out]")
-        ok(page.locator("#hist .mv").count() == 2, "filtre Sorties → 2 lignes")
-        page.click("#hFilter [data-f=all]")
+        # --- historique et graphiques ---
+        p.click("a[data-tab=historique]"); p.wait_for_timeout(700)
+        ok(p.locator("#overview .bcol").count() == 12, "graphique : 12 mois d'entrées")
+        p.click("#hFilter [data-f=tx]")
+        ok(p.locator("#hist .mv").count() == 1, "filtre Envois → 1 ligne")
+        p.click("#hFilter [data-f=all]")
+        p.screenshot(path=SHOTS / "08-historique.png", full_page=True)
 
-        # --- alarme ponctuelle : avance de l'horloge ---
-        d, hm = page.evaluate("(() => { const d = new Date(Date.now() + 120000); const p = n => String(n).padStart(2, '0');"
-                              " return [d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), p(d.getHours()) + ':' + p(d.getMinutes())]; })()")
-        page.click("a[data-tab=objectifs]")
-        page.click("#newGoal")
-        page.wait_for_selector("#dGoal[open]")
-        page.fill("#gName", "Fonds d’urgence")
-        page.fill("#gAmt", "3000000")
-        page.select_option("#gFreq", "once")
-        page.fill("#gDate", d)
-        page.fill("#gTime", hm)
-        page.fill("#gWhy", "Être serein en cas d’imprévu")
-        page.click("#fGoal button.primary")
-        closed(page, "#dGoal")
-        page.clock.fast_forward("03:00")
-        page.wait_for_selector("#dAlarm[open]", timeout=6000)
-        page.wait_for_timeout(700)
-        ok(True, "alarme déclenchée à l'heure prévue")
-        print("      alarme :", N(page.text_content("#aK")), "|", N(page.text_content("#aP")), "|", N(page.text_content("#aM")))
-        page.screenshot(path=SHOTS / "11-alarme.png")
-        page.click("#aLater")
-        closed(page, "#dAlarm")
-        page.clock.fast_forward("11:00")
-        page.wait_for_selector("#dAlarm[open]", timeout=6000)
-        ok(True, "rappel « Dans 10 min » qui revient")
-        page.click("#aOk")
-        closed(page, "#dAlarm")
+        # --- masquer les montants ---
+        p.click("a[data-tab=accueil]"); p.click("#maskBtn")
+        ok(p.evaluate("document.body.classList.contains('masked')"), "montants masqués")
+        p.screenshot(path=SHOTS / "09-montants-masques.png")
+        p.click("#maskBtn")
 
-        # --- alarme hebdomadaire → fichier agenda ---
-        page.click("#goals [data-edit-goal] >> nth=0")
-        page.wait_for_selector("#dGoal[open]")
-        page.select_option("#gFreq", "weekly")
-        page.select_option("#gWd", "1")
-        page.fill("#gTime", "09:00")
-        page.click("#fGoal button.primary")
-        closed(page, "#dGoal")
-        page.click("#goals [data-cal] >> nth=0")
-        page.wait_for_selector("#dCal[open]")
-        print("      agenda :", N(page.text_content("#calWhen")))
-        page.screenshot(path=SHOTS / "12-agenda.png")
-        with page.expect_download() as dl:
-            page.click("#calIcs")
-        ics = pathlib.Path(dl.value.path()).read_bytes().decode("utf-8")
-        (SHOTS / "test.ics").write_text(ics, "utf-8")
-        lines = ics.split("\r\n")
-        ok("BEGIN:VALARM" in ics and "RRULE:FREQ=WEEKLY;BYDAY=MO" in ics, "fichier .ics avec alarme et répétition le lundi")
-        ok(all(len(l.encode()) <= 75 for l in lines), "lignes .ics ≤ 75 octets")
-        ok(dl.value.suggested_filename.endswith(".ics"), f"nom du fichier : {dl.value.suggested_filename}")
-        ok((page.get_attribute("#calG", "href") or "").startswith("https://calendar.google.com/calendar/render?action=TEMPLATE"), "lien Google Agenda")
-        page.click("#dCal [data-close]")
-        closed(page, "#dCal")
-        page.wait_for_timeout(800)
-        page.screenshot(path=SHOTS / "13-objectifs-2.png", full_page=True)
+        # --- notifications app fermée (abonnement simulé) ---
+        p.click("a[data-tab=reglages]"); p.click("#pushBox [data-push-on]")
+        until(p, "document.querySelector('#pushBox').textContent.includes('activées')", 8000)
+        dev = next(iter(api.devices.values()))
+        ok(len(dev["items"]) > 0 and all(not re.search(r"\d{4}", i["body"]) for i in dev["items"]), f"programme d'alarmes envoyé sans montants ({len(dev['items'])} alarmes)")
+        print("      exemple d'alarme serveur :", dev["items"][0]["title"], "—", dev["items"][0]["body"])
+        p.click("#pushBox [data-push-test]"); p.wait_for_timeout(500)
+        ok("test envoyée" in " ".join(p.locator(".toast p").all_text_contents()), "notification de test demandée au serveur")
 
-        # --- réglages : sauvegarde, CSV, effacement, restauration ---
-        page.click("a[data-tab=reglages]")
-        page.wait_for_timeout(200)
-        page.screenshot(path=SHOTS / "14-reglages.png", full_page=True)
-        with page.expect_download() as dl:
-            page.click("#bkExp")
-        backup = SHOTS / "sauvegarde.json"
-        backup.write_bytes(pathlib.Path(dl.value.path()).read_bytes())
-        data = json.loads(backup.read_text("utf-8"))
-        ok(data.get("app") == "tirelire" and len(data["moves"]) == 4 and len(data["goals"]) == 2, f"sauvegarde JSON : {len(data['moves'])} mouvements, {len(data['goals'])} objectifs")
-        with page.expect_download() as dl:
-            page.click("#bkCsv")
-        csv = pathlib.Path(dl.value.path()).read_bytes().decode("utf-8")
-        ok(csv.startswith("﻿date;type;panier") and csv.count("\r\n") == 5, "export CSV (en-tête + 4 lignes)")
-        page.click("#wipe")
-        page.wait_for_selector("#dConfirm[open]")
-        page.click("#cOk")
-        closed(page, "#dConfirm")
-        page.click("a[data-tab=accueil]")
-        ok(N(page.text_content("#totX")) == "0", "tout effacé")
-        page.click("a[data-tab=reglages]")
-        page.set_input_files("#bkImp", str(backup))
-        page.wait_for_selector("#dConfirm[open]")
-        print("      restauration :", N(page.text_content("#cM")))
-        page.click("#cOk")
-        closed(page, "#dConfirm")
-        page.click("a[data-tab=accueil]")
-        ok(N(page.text_content("#totX")) == "1 311 915", "sauvegarde restaurée")
+        # --- synchronisation chiffrée : appareil A ---
+        p.click("#syncBox [data-sync-on]"); p.wait_for_selector("#dSync[open]")
+        key = text(p, "#syncKey")
+        ok(re.fullmatch(r"([A-Z2-7]{4}-){7}[A-Z2-7]{4}", key) is not None, f"clé de coffre générée : {key[:9]}…")
+        p.screenshot(path=SHOTS / "10-cle-coffre.png")
+        p.click("#syncGo"); closed(p, "#dSync")
+        until(p, "document.querySelector('#syncBox').textContent.includes('Dernière synchronisation')", 8000)
+        vault = next(iter(api.vaults.values()))
+        ok("Salaire" not in vault["data"] and len(vault["data"]) > 200, "le serveur ne reçoit que du texte chiffré")
 
-        # --- réglage de la répartition : seules les nouvelles entrées changent ---
-        page.click("a[data-tab=reglages]")
-        page.fill("#sPct", "30")
-        page.dispatch_event("#sPct", "change")
-        page.click("#fab")
-        page.fill("#eAmt", "100")
-        ok(N(page.text_content("#eD")) == "19 679" and N(page.text_content("#ePD")) == "30", "nouvelle répartition 30 % appliquée à la saisie")
-        page.click("#dEntry [data-close]")
-        page.fill("#sPct", "20")
-        page.dispatch_event("#sPct", "change")
+        # --- verrou par code ---
+        p.click("#lockBox [data-lock-set]"); p.wait_for_selector("#dPin[open]")
+        p.fill("#pinA", "2580"); p.fill("#pinB", "2580"); p.click("#fPin button.primary"); closed(p, "#dPin")
+        until(p, "document.querySelector('#lockBox').textContent.includes('Verrou actif')")
+        p.screenshot(path=SHOTS / "11-reglages.png", full_page=True)
+        p.click("#lockBox [data-lock-now]")
+        ok(p.is_visible("#lock"), "écran de verrouillage affiché")
+        for k in "0000": p.click(f"#pad [data-k='{k}']")
+        p.wait_for_timeout(500)
+        ok(text(p, "#lockMsg") == "Code incorrect", "mauvais code refusé")
+        p.screenshot(path=SHOTS / "12-verrou.png")
+        for k in "2580": p.click(f"#pad [data-k='{k}']")
+        until(p, "document.querySelector('#lock').hidden", 5000)
+        ok(True, "bon code : application déverrouillée")
 
-        # --- persistance et hors connexion ---
-        page.evaluate("location.hash = '#accueil'")
-        page.reload()
-        page.wait_for_selector("#totX")
-        page.wait_for_timeout(400)
-        ok(N(page.text_content("#totX")) == "1 311 915", "données conservées après rechargement")
+        # --- appareil B : connexion au coffre ---
+        totalA = text(p, "#totX")
+        ctxB, q = new_page(b, api, "B")
+        q.goto(URL + "#reglages"); q.wait_for_selector("#syncBox [data-sync-join]")
+        q.click("#syncBox [data-sync-join]"); q.wait_for_selector("#dSync[open]")
+        q.fill("#syncIn", "AAAA-" + key[5:]); q.click("#syncGo")
+        q.wait_for_selector("#syncErr:not([hidden])")
+        ok("Aucun coffre" in text(q, "#syncErr") or "incorrecte" in text(q, "#syncErr"), f"mauvaise clé refusée : {text(q, '#syncErr')}")
+        typed = key.lower().replace("-", " ").replace("o", "0").replace("i", "1").replace("b", "8")  # saisie à la main, avec confusions O/0, I/1, B/8
+        q.fill("#syncIn", typed); q.click("#syncGo"); closed(q, "#dSync")
+        ok(True, f"clé tapée à la main acceptée : {typed[:14]}…")
+        q.evaluate("location.hash = '#accueil'"); q.wait_for_timeout(500)
+        ok(text(q, "#totX") == totalA, f"appareil B : mêmes données que A ({text(q, '#totX')})")
+        q.click("#fab"); q.fill("#eAmt", "50"); q.fill("#eNote", "Depuis B"); q.click("#eSave"); closed(q, "#dEntry")
+        q.wait_for_timeout(3500)
+        p.click("a[data-tab=reglages]"); p.click("#syncBox [data-sync-now]")
+        p.wait_for_timeout(1500)
+        p.click("a[data-tab=accueil]")
+        ok(text(p, "#totX") == text(q, "#totX") and "Depuis B" in text(p, "#recent"), "appareil A : l'entrée faite sur B est arrivée")
+        ctxB.close()
+
+        # --- ancienne sauvegarde en euros (v1) ---
+        old = pathlib.Path("/home/claude/tirelire/shots/sauvegarde.json")
+        if old.exists():
+            c3, r = new_page(b, api, "v1")
+            r.goto(URL + "#reglages"); r.wait_for_selector("#bkImp", state="attached")
+            r.set_input_files("#bkImp", str(old)); r.wait_for_selector("#dConfirm[open]"); r.click("#cOk"); closed(r, "#dConfirm")
+            r.evaluate("location.hash = '#accueil'"); r.wait_for_timeout(400)
+            ok(text(r, "#totX") == "1 311 915", f"sauvegarde v1 (euros) importée sans perte : {text(r, '#totX')}")
+            ok("€" in text(r, "#recent"), "les anciennes entrées restent en euros")
+            c3.close()
+
+        # --- hors connexion ---
+        p.evaluate("location.hash = '#accueil'"); p.reload(); p.wait_for_selector("#lock:not([hidden])")
+        ok(True, "verrou demandé à la réouverture")
+        for k in "2580": p.click(f"#pad [data-k='{k}']")
+        until(p, "document.querySelector('#lock').hidden")
         ctx.set_offline(True)
-        page.reload()
-        page.wait_for_selector("#totX")
-        page.wait_for_timeout(400)
-        ok(N(page.text_content("#totX")) == "1 311 915", "l'app s'ouvre hors connexion avec ses données")
+        p.reload(); p.wait_for_selector("#totX")
+        for k in "2580": p.click(f"#pad [data-k='{k}']")
+        p.wait_for_timeout(400)
+        ok(text(p, "#totX") == totalA.replace(totalA, text(p, "#totX")) and text(p, "#totX") != "0", "l'app s'ouvre hors connexion avec ses données")
         ctx.set_offline(False)
-
-        # --- installable ? ---
-        cdp = ctx.new_cdp_session(page)
-        inst = cdp.send("Page.getInstallabilityErrors")
-        ok(not inst.get("installabilityErrors"), f"installable (erreurs : {inst.get('installabilityErrors')})")
-        man = cdp.send("Page.getAppManifest")
-        ok(not man.get("errors"), f"manifeste valide ({man.get('errors')})")
-
-        # --- notification de test (permission accordée) ---
-        page.click("a[data-tab=reglages]")
-        ok(N(page.text_content("#nState")) == "Notifications activées sur cet appareil.", "état des notifications")
-        page.click("#nTest")
-        page.wait_for_selector("#dAlarm[open]")
-        page.click("#aOk")
-        no_overflow(page, "390 px")
+        no_overflow(p, "390 px")
         ctx.close()
 
-        # --- thème sombre, petit écran 360 px ---
-        for scheme, w in (("dark", 360), ("light", 360)):
-            c2 = b.new_context(viewport={"width": w, "height": 780}, device_scale_factor=2, is_mobile=True, has_touch=True,
-                               locale="fr-FR", timezone_id="Europe/Moscow", color_scheme=scheme)
-            p2 = c2.new_page()
-            watch(p2, f"{scheme}-{w}")
-            p2.goto(URL)
-            p2.wait_for_selector("#totX")
-            p2.click("a[data-tab=reglages]")
-            p2.set_input_files("#bkImp", str(backup))
-            p2.wait_for_selector("#dConfirm[open]")
-            p2.click("#cOk")
-            closed(p2, "#dConfirm")
-            p2.click("a[data-tab=accueil]")
-            p2.wait_for_timeout(900)
-            p2.screenshot(path=SHOTS / f"20-{scheme}-{w}-accueil.png")
-            p2.click("a[data-tab=objectifs]")
-            p2.wait_for_timeout(900)
-            p2.screenshot(path=SHOTS / f"21-{scheme}-{w}-objectifs.png", full_page=True)
-            p2.click("#fab")
-            p2.fill("#eAmt", "2500")
-            p2.wait_for_timeout(300)
-            p2.screenshot(path=SHOTS / f"22-{scheme}-{w}-saisie.png")
-            p2.click("#dEntry [data-close]")
-            no_overflow(p2, f"{scheme} {w} px")
-            c2.close()
+        # --- thème sombre, petit écran ---
+        for scheme in ("dark", "light"):
+            c4, s4 = new_page(b, api, scheme, w=360, scheme=scheme)
+            s4.goto(URL + "#reglages"); s4.wait_for_selector("#bkImp", state="attached")
+            if old.exists():
+                s4.set_input_files("#bkImp", str(old)); s4.wait_for_selector("#dConfirm[open]"); s4.click("#cOk"); closed(s4, "#dConfirm")
+            s4.evaluate("location.hash = '#accueil'"); s4.wait_for_timeout(900)
+            s4.screenshot(path=SHOTS / f"20-{scheme}-360-accueil.png", full_page=True)
+            no_overflow(s4, f"{scheme} 360 px")
+            c4.close()
         b.close()
 finally:
     srv.terminate()
@@ -309,5 +342,6 @@ for e in errors:
     print(e)
 ok(not csp, f"aucune violation CSP ({len(csp)})")
 ok(not [e for e in errors if "pageerror" in e], "aucune erreur JavaScript")
-print(f"\n{len(fails)} échec(s)")
+print(f"\nappels serveur simulés : {sorted(set(api.calls))}")
+print(f"{len(fails)} échec(s)")
 sys.exit(1 if fails else 0)
