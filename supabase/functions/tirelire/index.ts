@@ -7,7 +7,8 @@ const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 3,
 const ORIGINS = ['https://kalao14.github.io', 'https://tirelire.groupe-kalao.com', 'http://127.0.0.1:8765', 'http://localhost:8765'];
 const SUBJECT = 'https://kalao14.github.io/Finances/';
 // Services de notification acceptés (évite que le serveur appelle n'importe quelle adresse).
-const PUSH_HOSTS = ['fcm.googleapis.com', 'web.push.apple.com', 'push.services.mozilla.com', 'notify.windows.com'];
+// jmt17.google.com : second point d'entrée FCM, donné par Chrome hors version stable et par certains navigateurs Chromium.
+const PUSH_HOSTS = ['fcm.googleapis.com', 'jmt17.google.com', 'web.push.apple.com', 'push.services.mozilla.com', 'notify.windows.com'];
 
 type Body = Record<string, any>;
 
